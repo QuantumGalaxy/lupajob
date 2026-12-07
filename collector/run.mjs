@@ -46,7 +46,12 @@ async function fromFixtures() {
 async function live(cfg) {
   const raws = []; const health = [];
   const cos = cfg.companies.filter(c => !only || only.includes(c.ats));
-  const fast = cos.filter(c => c.ats !== 'workday'), slow = cos.filter(c => c.ats === 'workday');
+  const fast = cos.filter(c => c.ats !== 'workday');
+  // Workday rate-limits cloud servers hard, so refresh one Workday employer per day (the rest keep their last good jobs)
+  const wd = cos.filter(c => c.ats === 'workday');
+  const day = Math.floor(Date.now() / 864e5);
+  const slow = args.allworkday ? wd : wd.filter((c, i) => i % wd.length === day % wd.length);
+  for (const c of wd) if (!slow.includes(c)) health.push({ ats: c.ats, token: c.token, name: c.name, ok: true, skipped: true, error: 'refreshed on another day' });
   const one = async co => {
     const t0 = Date.now();
     try {
@@ -100,7 +105,29 @@ async function main() {
   const seen = args.fixtures ? {} : await readJSON(seenPath, {});
   for (const j of jobs) seen[j.id] = { f: seen[j.id]?.f || j.postedAt || today, l: today };
   for (const [id, v] of Object.entries(seen)) if (Date.parse(v.l) < Date.now() - 14 * 864e5) delete seen[id];
-  const days = id => Math.round((Date.now() - Date.parse(seen[id].f)) / 864e5);
+  const days = id => seen[id] ? Math.round((Date.now() - Date.parse(seen[id].f)) / 864e5) : undefined;
+
+  // keep the last good jobs from any feed that failed or was skipped today (up to 10 days old)
+  if (!args.fixtures) {
+    const missing = health.filter(h => !h.ok || h.skipped).map(h => `${h.ats}:${h.ats === 'workday' ? h.token.split('/')[0] : h.token}`);
+    const have = new Set(jobs.map(j => j.id));
+    let kept = 0;
+    for (const cc of COUNTRIES) {
+      const prev = await readJSON(path.join(DATA, 'jobs', `${cc}.json`), null);
+      const descs = {};
+      for (const j of prev?.jobs || []) {
+        if (have.has(j.id) || !missing.some(m => j.id.startsWith(m + '-') || j.id.startsWith(m + ':'))) continue;
+        if (seen[j.id] && Date.parse(seen[j.id].l) < Date.now() - 10 * 864e5) continue;
+        const reg = j.r || 'other';
+        descs[reg] ||= await readJSON(path.join(DATA, 'jobs', cc, `desc-${reg}.json`), {});
+        jobs.push({ id: j.id, title: j.t, company: j.c, url: j.u, source: j.s, country: cc, city: j.ci, region: j.r, lat: j.la, lng: j.lo,
+          extraCities: j.ec || [], locationText: j.lt, remote: !!j.rm, postedAt: j.p, dept: j.d, type: j.ty, salary: j.sal || null,
+          skills: j.sk || [], years: j.y ?? null, snippet: descs[reg][j.id] || '', flags: Object.fromEntries((j.f || []).map(k => [k, true])), alsoOn: j.ao || [] });
+        have.add(j.id); kept++;
+      }
+    }
+    if (kept) console.log(`Kept ${kept} jobs from feeds not refreshed today`);
+  }
 
   const meta = { generatedAt: new Date().toISOString(), sample: !!args.fixtures, countries: {}, sources: health };
   for (const cc of COUNTRIES) {
