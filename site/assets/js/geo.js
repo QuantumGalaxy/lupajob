@@ -67,6 +67,8 @@ export const REGIONS = {
 const COUNTRY_WORDS = [
   ['US', /\b(united states|u\.s\.a?\.?|usa|us)\b/i], ['CA', /\b(canada)\b/i], ['IN', /\b(india)\b/i], ['MX', /\b(mexico|méxico)\b/i],
 ];
+const FOREIGN = /\b(united kingdom|uk|london|england|scotland|wales|germany|deutschland|france|spain|espana|portugal|netherlands|ireland|poland|italy|sweden|switzerland|austria|belgium|denmark|norway|finland|czech|romania|ukraine|israel|singapore|australia|new zealand|japan|china|hong kong|taiwan|korea|philippines|indonesia|malaysia|vietnam|thailand|brazil|brasil|argentina|colombia|chile|peru|uruguay|costa rica|guatemala|uae|dubai|abu dhabi|saudi|qatar|egypt|nigeria|kenya|south africa|pakistan|bangladesh|sri lanka|serbia|greece|turkey|emea|apac|latam|europe|berlin|paris|amsterdam|dublin|madrid|barcelona|lisbon|warsaw|munich|zurich|stockholm|tokyo|sydney|melbourne|sao paulo|buenos aires|bogota|santiago|lima)\b/;
+const AMBIG = new Set(['DE', 'AL', 'GA', 'IN', 'ME', 'MD', 'PA', 'CO', 'AR', 'ID', 'MA', 'MT', 'SD', 'NE', 'SC', 'NL', 'PE', 'NT', 'NU', 'MB', 'AB', 'ON', 'QC', 'BC', 'SK', 'NS', 'NB', 'PE', 'YT']);
 const fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
 
 /** Work out city/region/country from a free-text location like "Austin, TX", "Remote - Canada", "Bengaluru, Karnataka, India". */
@@ -89,12 +91,15 @@ export function parseLocation(text, hintCountry = null) {
   }
   if (city) country = country || city.country;
   let region = city?.region || null;
+  if (!city && !country && FOREIGN.test(t)) return { city: null, region: null, country: 'XX', lat: null, lng: null, remote };
   if (!region) {
-    // "..., TX" or "..., Ontario"
+    // "..., TX" / "Ontario" / "Karnataka". India and Mexico by state name only (their short codes clash with countries).
     for (const [cc, regs] of Object.entries(REGIONS)) {
       if (country && cc !== country) continue;
       for (const [code, name] of Object.entries(regs)) {
-        if (new RegExp(`(,|\\s|^)${code}(\\b|$)`).test(raw) && raw.includes(',') || t.includes(fold(name))) { region = code; country = country || cc; break; }
+        const byName = t.includes(fold(name)) && !(cc === 'US' && code === 'GA' && /georgia \((country|tbilisi)\)|tbilisi/.test(t));
+        const byCode = (cc === 'US' || cc === 'CA') && raw.includes(',') && new RegExp(`(,|\\s)${code}(\\b|$)`).test(raw) && (country || !AMBIG.has(code));
+        if (byName || byCode) { region = code; country = country || cc; break; }
       }
       if (region) break;
     }

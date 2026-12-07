@@ -136,6 +136,7 @@ async function main() {
     const est = buildEstimates(mine, cc);
     await writeJSON(path.join(DATA, 'jobs', `${cc}.json`), { generatedAt: meta.generatedAt, country: cc, count: mine.length, jobs: mine.map(j => row(j, days(j.id))) });
     // descriptions split by region so the page fetches only what it opens
+    await fs.rm(path.join(DATA, 'jobs', cc), { recursive: true, force: true }); // drop old region files
     const byRegion = {};
     for (const j of mine) (byRegion[j.region || 'other'] ||= {})[j.id] = j.snippet;
     for (const [reg, map] of Object.entries(byRegion)) await writeJSON(path.join(DATA, 'jobs', cc, `desc-${reg}.json`), map);
