@@ -53,7 +53,11 @@ const MAX_DESC = 1200;
 export function normalise(raw, hintCountry) {
   const locTexts = (raw.locations && raw.locations.length ? raw.locations : [raw.location || '']).flatMap(l => String(l).split(/\s*(?:;|\||\/| or | and )\s*/i)).filter(Boolean);
   const locs = locTexts.map(l => parseLocation(l, raw.country || hintCountry)).filter(l => l.country || l.city || l.remote);
-  const primary = locs.find(l => l.lat != null) || locs[0] || parseLocation(raw.location || '', raw.country || hintCountry);
+  // if the feed tells us the country, the city we show must be in that country
+  const want = raw.country || hintCountry || null;
+  const inWant = l => !want || l.country === want;
+  const primary = locs.find(l => l.lat != null && inWant(l)) || locs.find(l => l.country && inWant(l)) || (want ? null : locs.find(l => l.lat != null) || locs[0])
+    || { ...(locs.find(inWant) || parseLocation(raw.location || '', want)), city: null, region: null, lat: null, lng: null };
   const country = raw.country || primary.country || hintCountry || null;
   const desc = stripHtml(raw.description);
   const remote = !!(raw.remote || locs.some(l => l.remote) || /\b(fully remote|100% remote|remote-first)\b/i.test(desc.slice(0, 600)));
@@ -71,7 +75,7 @@ export function normalise(raw, hintCountry) {
     country,
     city: primary.city, region: primary.region, lat: primary.lat ?? (raw.lat != null ? +raw.lat : null), lng: primary.lng ?? (raw.lng != null ? +raw.lng : null),
     locationText: locTexts.join(' · ').slice(0, 160),
-    extraCities: locs.filter(l => l.city && l.city !== primary.city).map(l => ({ city: l.city, lat: l.lat, lng: l.lng, country: l.country })).slice(0, 6),
+    extraCities: locs.filter(l => l.city && l.city !== primary.city && l.country === country).map(l => ({ city: l.city, lat: l.lat, lng: l.lng, country: l.country })).slice(0, 6),
     remote,
     postedAt: posted && !isNaN(posted) ? posted.toISOString().slice(0, 10) : null,
     dept: raw.department || null,
