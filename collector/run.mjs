@@ -58,7 +58,7 @@ async function live(cfg) {
       health.push({ ats: co.ats, token: co.token, name: co.name, ok: false, error: String(e.message).slice(0, 160) });
       console.log(`✗ ${co.ats}/${co.token}: ${e.message}`);
     }
-    await sleep(300);
+    await sleep(co.ats === 'workday' ? 30000 : 300); // Workday shares one rate limit across all its customers
   };
   await pool(fast, 4, one);
   await pool(slow, 1, one); // Workday rate-limits parallel requests, so go one company at a time

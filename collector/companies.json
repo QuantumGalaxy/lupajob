@@ -206,39 +206,39 @@
     {
       "ats": "workday",
       "token": "nvidia/wd5/NVIDIAExternalCareerSite",
-      "name": "NVIDIA"
+      "name": "NVIDIA",
+      "max": 100
     },
     {
       "ats": "workday",
       "token": "salesforce/wd12/External_Career_Site",
-      "name": "Salesforce"
+      "name": "Salesforce",
+      "max": 100
     },
     {
       "ats": "workday",
       "token": "intel/wd1/External",
-      "name": "Intel"
-    },
-    {
-      "ats": "workday",
-      "token": "walmart/wd5/WalmartExternal",
-      "name": "Walmart",
-      "max": 600
+      "name": "Intel",
+      "max": 100
     },
     {
       "ats": "workday",
       "token": "target/wd5/targetcareers",
       "name": "Target",
-      "country": "US"
+      "country": "US",
+      "max": 100
     },
     {
       "ats": "workday",
       "token": "mastercard/wd1/CorporateCareers",
-      "name": "Mastercard"
+      "name": "Mastercard",
+      "max": 100
     },
     {
       "ats": "workday",
       "token": "adobe/wd5/external_experienced",
-      "name": "Adobe"
+      "name": "Adobe",
+      "max": 100
     },
     {
       "ats": "greenhouse",
@@ -251,23 +251,6 @@
       "token": "kavak",
       "name": "Kavak",
       "country": "MX"
-    },
-    {
-      "ats": "lever",
-      "token": "kueski",
-      "name": "Kueski",
-      "country": "MX"
-    },
-    {
-      "ats": "greenhouse",
-      "token": "galileofinancialtechnologiesmexico",
-      "name": "Galileo Financial Technologies",
-      "country": "MX"
-    },
-    {
-      "ats": "greenhouse",
-      "token": "platamexicohq",
-      "name": "Plata"
     }
   ],
   "aggregators": {

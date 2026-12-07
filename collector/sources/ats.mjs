@@ -118,11 +118,11 @@ export const workday = {
     const facets = co.facets || {};
     let total = null;
     for (let off = 0; off < (co.max || 400); off += 20) {
-      const json = await getJSON(`${base}/wday/cxs/${tenant}/${site}/jobs`, { method: 'POST', retries: 3, backoff: 8000,
+      const json = await getJSON(`${base}/wday/cxs/${tenant}/${site}/jobs`, { method: 'POST', retries: 3, backoff: 20000, headers: { origin: base, referer: `${base}/en-US/${site}`, 'accept-language': 'en-US' },
         body: { appliedFacets: facets, limit: 20, offset: off, searchText: co.search || '' } });
       if (total == null) total = json.total || 0; // Workday only sends the total on the first page
       out.push(...this.map(json, co));
-      if (!json.jobPostings?.length || off + 20 >= total) break; await sleep(1500);
+      if (!json.jobPostings?.length || off + 20 >= total) break; await sleep(3000);
     }
     return out;
   },
