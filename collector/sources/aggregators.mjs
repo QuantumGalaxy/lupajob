@@ -44,21 +44,24 @@ export const jooble = {
 };
 
 export const freehire = {
-  // https://freehire.me — open-source aggregator of employer career boards, public API, no key. Tech-heavy.
-  // The response shape is read defensively; set FREEHIRE=off to skip.
+  // https://freehire.me — open-source aggregator of employer career boards. Public search API, no key.
+  // GET /api/v1/jobs/search?countries=in&limit=100&offset=0 (offset+limit ≤ 10000). Set FREEHIRE=off to skip.
   enabled: () => process.env.FREEHIRE !== 'off',
-  map: (json, country) => (json.jobs || json.data || json.items || json.results || []).map(j => ({
-    source: 'freehire', sourceId: String(j.id || j.slug || j.url), company: j.company?.name || j.company_name || j.company || '',
-    title: j.title, url: j.url || j.apply_url || j.source_url, location: j.location || j.locations?.join?.('; ') || '',
-    country: (j.country || j.country_code || country || '').toUpperCase() || country, remote: !!(j.remote || j.is_remote),
-    postedAt: j.published_at || j.posted_at || j.created_at, description: j.description || j.summary || '',
-    salary: j.salary_min ? structuredSalary(j.salary_min, j.salary_max, j.salary_currency, j.salary_period || 'year', country) : null,
-  })),
+  map: (json, country) => (json.data || []).filter(j => !j.closed_at).map(j => {
+    const cc = (j.countries || []).map(c => c.toUpperCase()).find(c => CC[c]);
+    return {
+      source: 'freehire', sourceId: String(j.public_slug || j.external_id), company: j.company || '',
+      title: j.title, url: j.url || j.apply_url, location: j.location || (j.cities || []).join('; '),
+      locations: (j.cities || []).map(c => `${c}, ${cc || country}`), country: cc || null,
+      remote: j.work_mode === 'remote' || !!j.remote, postedAt: j.posted_at || j.created_at, description: j.description || '',
+      type: j.employment_type || j.enrichment?.employment_type,
+    };
+  }).filter(j => j.country === country),
   async fetch({ country, pages = 3 }) {
     const out = [];
-    for (let page = 1; page <= pages; page++) {
-      const json = await getJSON(`https://freehire.me/api/v1/jobs?country=${CC[country]}&limit=100&page=${page}`);
-      const got = this.map(json, country); out.push(...got); if (got.length < 100) break; await sleep(1000);
+    for (let page = 0; page < pages; page++) {
+      const json = await getJSON(`https://freehire.me/api/v1/jobs/search?countries=${CC[country]}&source_exclude=telegram&limit=100&offset=${page * 100}`);
+      out.push(...this.map(json, country)); if ((json.data || []).length < 100) break; await sleep(1000);
     }
     return out;
   },

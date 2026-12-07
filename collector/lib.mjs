@@ -7,19 +7,19 @@ export const UA = 'LupaJobBot/1.0 (+https://lupajob.com/about; free job search f
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /** fetch JSON with timeout, one retry on network errors / 5xx / 429. */
-export async function getJSON(url, { method = 'GET', body = null, headers = {}, timeout = 20000, text = false } = {}) {
-  for (let attempt = 0; attempt < 2; attempt++) {
+export async function getJSON(url, { method = 'GET', body = null, headers = {}, timeout = 20000, text = false, retries = 1, backoff = 3000 } = {}) {
+  for (let attempt = 0; attempt <= retries; attempt++) {
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), timeout);
     try {
       const res = await fetch(url, { method, body: body ? JSON.stringify(body) : null, signal: ctl.signal,
         headers: { 'user-agent': UA, accept: text ? '*/*' : 'application/json', ...(body ? { 'content-type': 'application/json' } : {}), ...headers } });
       clearTimeout(t);
-      if (res.status === 429 || res.status >= 500) { if (attempt === 0) { await sleep(3000); continue; } }
+      if (res.status === 429 || res.status >= 500) { if (attempt < retries) { await sleep(backoff * (attempt + 1)); continue; } }
       if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status} for ${url}`), { status: res.status });
       return text ? await res.text() : await res.json();
     } catch (e) {
       clearTimeout(t);
-      if (attempt === 1 || e.status) throw e;
+      if (attempt >= retries || e.status) throw e;
       await sleep(1500);
     }
   }

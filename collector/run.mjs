@@ -46,7 +46,8 @@ async function fromFixtures() {
 async function live(cfg) {
   const raws = []; const health = [];
   const cos = cfg.companies.filter(c => !only || only.includes(c.ats));
-  await pool(cos, 4, async co => {
+  const fast = cos.filter(c => c.ats !== 'workday'), slow = cos.filter(c => c.ats === 'workday');
+  const one = async co => {
     const t0 = Date.now();
     try {
       const got = await SOURCES[co.ats].fetch(co);
@@ -58,7 +59,9 @@ async function live(cfg) {
       console.log(`✗ ${co.ats}/${co.token}: ${e.message}`);
     }
     await sleep(300);
-  });
+  };
+  await pool(fast, 4, one);
+  await pool(slow, 1, one); // Workday rate-limits parallel requests, so go one company at a time
   for (const [name, A] of Object.entries(AGGREGATORS)) {
     if (only && !only.includes(name)) continue;
     if (!A.enabled()) { health.push({ ats: name, ok: false, skipped: true, error: 'no API key set' }); continue; }
