@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Answer Bank — stop retyping job applications | LupaJob</title>
+<meta name="description" content="Save your standard job application answers once — work history, links, notice period, salary expectation, why this company — and copy them in one click on any site.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/glass.css">
+</head>
+<body data-base="../">
+<div class="shell">
+<header id="site-header"></header>
+<main class="stack" style="gap:22px">
+  <div class="glass pad-lg stack">
+    <span class="eyebrow group-apps">Applications</span>
+    <h1 style="font-size:clamp(30px,4vw,46px)">Answer Bank</h1>
+    <p class="lead">Every application asks the same things. Write your answers once here, then copy any of them in one click — on LinkedIn, Workday, Naukri or any company form.</p>
+  </div>
+
+  <div class="glass pad row between">
+    <div class="field" style="flex:1;min-width:220px"><label for="q" class="sr-only">Search answers</label><input type="search" id="q" placeholder="Search your answers…"></div>
+    <div class="row">
+      <button class="btn sm" id="export" type="button">Export as text</button>
+      <button class="btn primary" id="add" type="button">+ Add answer</button>
+    </div>
+  </div>
+
+  <div id="groups" class="stack" style="gap:26px"></div>
+  <p class="small muted">Your answers stay in this browser. Use Backup in the Tracker to save them along with your applications.</p>
+</main>
+<footer id="site-footer"></footer>
+</div>
+
+<script type="module">
+import { renderChrome, store, settings, copy, download, esc, uid, toast, $ } from '../assets/js/core.js';
+renderChrome('answer-bank');
+
+const PRESETS = {
+  Basics: [['Full name', ''], ['Email', ''], ['Phone', ''], ['City / location', ''], ['LinkedIn URL', ''], ['Portfolio / GitHub', '']],
+  Work: [['Current job title', ''], ['Years of experience', ''], ['Notice period', 'I can start 2 weeks after accepting an offer.'], ['Willing to relocate?', ''],
+    ['Salary expectation', 'Based on the role and market data, I am looking for a range of [X–Y], and I am open to discussing the full package.']],
+  Stories: [
+    ['Tell me about yourself', '[Role] with [N] years in [field]. Most recently at [Company], I [biggest result with a number]. I am looking for [what you want next] because [reason].'],
+    ['Why this company?', 'I am interested in [Company] because [specific product, mission or recent news]. My experience in [skill] fits [team or goal], and I would like to help with [specific problem].'],
+    ['Biggest achievement', 'At [Company], [situation]. I [what you did], which led to [result with a number].'],
+    ['Why are you leaving?', 'I have learned a lot at [Company], and I am now looking for [growth, scope or focus] that my current role does not offer.'],
+    ['Greatest strength', ''], ['Cover letter opener', ''],
+  ],
+};
+const COUNTRY_EXTRA = {
+  US: [['Work authorization', 'I am authorized to work in the US and do not require sponsorship.']],
+  CA: [['Work authorization', 'I am legally eligible to work in Canada.']],
+  IN: [['Current CTC', ''], ['Expected CTC', ''], ['Notice period (India)', 'My notice period is [30/60/90] days; it is negotiable / I can buy out [N] days.']],
+  MX: [['Pretensión salarial', ''], ['Disponibilidad', 'Disponibilidad inmediata.']],
+};
+
+function load() {
+  let a = store.get('answers', null);
+  if (!a) {
+    a = [];
+    for (const [g, list] of Object.entries(PRESETS)) for (const [label, text] of list) a.push({ id: uid(), group: g, label, text });
+    store.set('answers', a);
+  }
+  const c = settings.get().country;
+  for (const [label, text] of COUNTRY_EXTRA[c] || []) if (!a.some(x => x.label === label)) a.push({ id: uid(), group: 'Work', label, text });
+  store.set('answers', a); return a;
+}
+let answers = load();
+const save = () => store.set('answers', answers);
+
+function render() {
+  const q = $('#q').value.trim().toLowerCase();
+  const groups = [...new Set(answers.map(a => a.group))];
+  $('#groups').innerHTML = groups.map(g => {
+    const items = answers.filter(a => a.group === g && (!q || (a.label + ' ' + a.text).toLowerCase().includes(q)));
+    if (!items.length) return '';
+    return `<section class="stack"><h2 style="font-size:22px">${esc(g)}</h2><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">
+      ${items.map(a => `<div class="glass pad stack" style="gap:10px" data-id="${a.id}">
+        <div class="row between"><input type="text" class="label-input" value="${esc(a.label)}" aria-label="Question" style="font-weight:600;background:transparent;border-color:transparent;padding:4px 6px;flex:1">
+          <button class="btn sm danger" data-del="${a.id}" aria-label="Delete ${esc(a.label)}">✕</button></div>
+        <textarea rows="${a.text.length > 120 ? 5 : 3}" class="text-input" aria-label="${esc(a.label)} answer" placeholder="Write your answer…">${esc(a.text)}</textarea>
+        <div class="row between"><span class="small muted count">${a.text.length} characters</span><button class="btn primary sm" data-copy="${a.id}" ${a.text.trim() ? '' : 'disabled'}>Copy</button></div>
+      </div>`).join('')}</div></section>`;
+  }).join('') || '<p class="muted">No answers match your search.</p>';
+}
+$('#groups').addEventListener('input', e => {
+  const card = e.target.closest('[data-id]'); if (!card) return;
+  const a = answers.find(x => x.id === card.dataset.id);
+  if (e.target.matches('.text-input')) { a.text = e.target.value; card.querySelector('.count').textContent = a.text.length + ' characters'; card.querySelector('[data-copy]').disabled = !a.text.trim(); }
+  if (e.target.matches('.label-input')) a.label = e.target.value;
+  save();
+});
+$('#groups').addEventListener('click', e => {
+  const c = e.target.closest('[data-copy]'); if (c) { const a = answers.find(x => x.id === c.dataset.copy); copy(a.text, `Copied "${a.label}"`); }
+  const d = e.target.closest('[data-del]'); if (d && confirm('Delete this answer?')) { answers = answers.filter(x => x.id !== d.dataset.del); save(); render(); }
+});
+$('#q').addEventListener('input', render);
+$('#add').addEventListener('click', () => { const a = { id: uid(), group: 'My answers', label: 'New question', text: '' }; answers.push(a); save(); render(); document.querySelector(`[data-id="${a.id}"] .label-input`)?.select(); });
+$('#export').addEventListener('click', () => download('my-answers.txt', answers.filter(a => a.text.trim()).map(a => `## ${a.label}\n${a.text}\n`).join('\n')));
+document.addEventListener('countrychange', () => { answers = load(); render(); toast('Added answers for this country'); });
+render();
+</script>
+</body>
+</html>

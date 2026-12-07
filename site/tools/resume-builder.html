@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free Resume Builder — no sign-up, no watermark | LupaJob</title>
+<meta name="description" content="Build an ATS-friendly resume and download it as PDF or Word for free. No sign-up, no paywall, no watermark. Your data stays in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/glass.css">
+<style>
+.paper-wrap{background:#fff;border-radius:14px;box-shadow:0 10px 40px rgba(20,30,40,.15);overflow:hidden;max-width:820px;margin:0 auto}
+.rep{border-top:1px solid rgba(21,24,28,.1);padding-top:12px;margin-top:4px}
+.preview-col{position:sticky;top:16px}
+@media (max-width:900px){.preview-col{position:static}}
+</style>
+</head>
+<body data-base="../">
+<div class="shell" style="max-width:1400px">
+<header id="site-header"></header>
+<main class="stack" style="gap:20px">
+  <div class="glass pad row between">
+    <div class="stack" style="gap:4px"><h1 style="font-size:clamp(26px,3vw,34px);letter-spacing:-.8px">Resume Builder</h1>
+      <span class="small muted">Single-column, ATS-safe templates · saves automatically on this device</span></div>
+    <div class="row">
+      <div class="seg" role="group" aria-label="Template" id="tpl"></div>
+      <button class="btn sm" id="sample" type="button">Load example</button>
+      <button class="btn sm danger" id="reset" type="button">Clear</button>
+    </div>
+  </div>
+
+  <div class="cols-2" style="align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr))">
+    <form class="glass pad stack" id="form" autocomplete="on" onsubmit="return false">
+      <h3>Contact</h3>
+      <div class="fields">
+        <div class="field"><label for="name">Full name</label><input type="text" id="name" data-k="name" autocomplete="name"></div>
+        <div class="field"><label for="title">Headline / target title</label><input type="text" id="title" data-k="title"></div>
+        <div class="field"><label for="email">Email</label><input type="email" id="email" data-k="email" autocomplete="email"></div>
+        <div class="field"><label for="phone">Phone</label><input type="tel" id="phone" data-k="phone" autocomplete="tel"></div>
+        <div class="field"><label for="location">City, region</label><input type="text" id="location" data-k="location"></div>
+        <div class="field"><label for="links">Links</label><input type="text" id="links" data-k="links" placeholder="linkedin.com/in/you · github.com/you"></div>
+      </div>
+      <div class="field"><label for="summary">Summary (2–3 lines)</label><textarea id="summary" data-k="summary" rows="3"></textarea></div>
+
+      <div class="row between"><h3>Experience</h3><button class="btn sm" type="button" data-add="experience">+ Add job</button></div>
+      <div id="experience" class="stack"></div>
+
+      <div class="field"><label for="skills">Skills (comma separated)</label><textarea id="skills" data-k="skills" rows="2"></textarea></div>
+
+      <div class="row between"><h3>Projects</h3><button class="btn sm" type="button" data-add="projects">+ Add project</button></div>
+      <div id="projects" class="stack"></div>
+
+      <div class="row between"><h3>Education</h3><button class="btn sm" type="button" data-add="education">+ Add education</button></div>
+      <div id="education" class="stack"></div>
+
+      <div class="fields">
+        <div class="field"><label for="certifications">Certifications</label><input type="text" id="certifications" data-k="certifications"></div>
+        <div class="field"><label for="languages">Languages</label><input type="text" id="languages" data-k="languages"></div>
+      </div>
+      <p class="notice">Tips: start bullets with a strong verb, add a number to most bullets, keep it to 1–2 pages (India: up to 2–3 for senior roles). In the US and Canada, leave out photo, age and marital status.</p>
+    </form>
+
+    <section class="stack preview-col" aria-label="Preview">
+      <div class="row">
+        <button class="btn primary" id="pdf" type="button">Download PDF</button>
+        <button class="btn" id="docx" type="button">Download Word</button>
+        <button class="btn sm" id="txt" type="button">Copy as text</button>
+        <a class="btn sm" id="wording" href="ai-cliche.html">Check wording</a>
+        <a class="btn sm" href="ats-test.html">ATS test</a>
+      </div>
+      <div class="paper-wrap" id="paper"></div>
+      <p class="small muted">PDF uses your browser's "Save as PDF" in the print window — it keeps real, selectable text that applicant tracking systems can read.</p>
+    </section>
+  </div>
+</main>
+<footer id="site-footer"></footer>
+</div>
+<script type="module">
+import { renderChrome, store, copy, download, toast, loadScript, esc, $, $$ } from '../assets/js/core.js';
+import { EMPTY, SAMPLE, TEMPLATES, resumeHTML, resumeToText, docxXml, buildDocx, JSZIP_URL } from '../assets/js/resume-model.js';
+renderChrome('resume-builder');
+
+let r = store.get('resume', null) || structuredClone(EMPTY);
+let tpl = store.get('resumeTpl', 'modern');
+const REP = {
+  experience: { blank: { role: '', company: '', location: '', start: '', end: '', bullets: '' },
+    fields: [['role', 'Job title'], ['company', 'Company'], ['location', 'Location'], ['start', 'Start (e.g. Mar 2022)'], ['end', 'End (or Present)']], area: ['bullets', 'Bullets — one per line'] },
+  projects: { blank: { name: '', link: '', bullets: '' }, fields: [['name', 'Project name'], ['link', 'Link']], area: ['bullets', 'What you did — one per line'] },
+  education: { blank: { degree: '', school: '', year: '', details: '' }, fields: [['degree', 'Degree'], ['school', 'School'], ['year', 'Year'], ['details', 'Details (GPA, honors)']] },
+};
+$('#tpl').innerHTML = Object.entries(TEMPLATES).map(([k, t]) => `<button type="button" data-tpl="${k}" aria-pressed="${k === tpl}">${t.name}</button>`).join('');
+
+function renderReps() {
+  for (const [key, def] of Object.entries(REP)) {
+    $('#' + key).innerHTML = r[key].map((item, i) => `<div class="rep stack" data-rep="${key}" data-i="${i}">
+      <div class="fields">${def.fields.map(([f, label]) => `<div class="field"><label>${label}<input type="text" data-f="${f}" value="${esc(item[f])}"></label></div>`).join('')}</div>
+      ${def.area ? `<div class="field"><label>${def.area[1]}<textarea rows="4" data-f="${def.area[0]}">${esc(item[def.area[0]])}</textarea></label></div>` : ''}
+      <div class="row"><button class="btn sm danger" type="button" data-del="${key}" data-i="${i}">Remove</button>
+      ${i > 0 ? `<button class="btn sm" type="button" data-up="${key}" data-i="${i}">Move up</button>` : ''}</div></div>`).join('');
+  }
+}
+function fillSimple() { $$('[data-k]').forEach(el => { el.value = r[el.dataset.k] || ''; }); }
+function preview() { $('#paper').innerHTML = resumeHTML(r, tpl); store.set('resume', r); store.set('resumeTpl', tpl); }
+
+$('#form').addEventListener('input', e => {
+  const k = e.target.dataset.k; if (k) r[k] = e.target.value;
+  const rep = e.target.closest('[data-rep]'); if (rep && e.target.dataset.f) r[rep.dataset.rep][+rep.dataset.i][e.target.dataset.f] = e.target.value;
+  preview();
+});
+$('#form').addEventListener('click', e => {
+  const add = e.target.closest('[data-add]'); if (add) { r[add.dataset.add].push(structuredClone(REP[add.dataset.add].blank)); renderReps(); preview(); }
+  const del = e.target.closest('[data-del]'); if (del) { r[del.dataset.del].splice(+del.dataset.i, 1); if (!r[del.dataset.del].length) r[del.dataset.del].push(structuredClone(REP[del.dataset.del].blank)); renderReps(); preview(); }
+  const up = e.target.closest('[data-up]'); if (up) { const a = r[up.dataset.up], i = +up.dataset.i; [a[i - 1], a[i]] = [a[i], a[i - 1]]; renderReps(); preview(); }
+});
+$('#tpl').addEventListener('click', e => { const b = e.target.closest('[data-tpl]'); if (!b) return; tpl = b.dataset.tpl; $$('[data-tpl]').forEach(x => x.setAttribute('aria-pressed', x === b)); preview(); });
+$('#sample').addEventListener('click', () => { if (r.name && !confirm('Replace your resume with the example?')) return; r = structuredClone(SAMPLE); fillSimple(); renderReps(); preview(); });
+$('#reset').addEventListener('click', () => { if (!confirm('Clear the whole resume?')) return; r = structuredClone(EMPTY); fillSimple(); renderReps(); preview(); });
+
+$('#pdf').addEventListener('click', () => {
+  const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f);
+  const d = f.contentDocument;
+  d.open(); d.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc((r.name || 'Resume').replace(/\s+/g, '_'))}_Resume</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>@page{size:auto;margin:12mm}body{margin:0}.resume-paper{padding:0!important}</style></head><body>${resumeHTML(r, tpl)}</body></html>`); d.close();
+  setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 2000); }, 400);
+});
+$('#docx').addEventListener('click', async () => {
+  try { await loadScript(JSZIP_URL); download(`${(r.name || 'Resume').replace(/\s+/g, '_')}_Resume.docx`, await buildDocx(docxXml(r))); }
+  catch { toast('Could not load the Word exporter — check your connection'); }
+});
+$('#txt').addEventListener('click', () => copy(resumeToText(r), 'Resume copied as plain text'));
+$('#wording').addEventListener('click', () => sessionStorage.setItem('lj.clicheText', resumeToText(r)));
+
+fillSimple(); renderReps(); preview();
+</script>
+</body>
+</html>

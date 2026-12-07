@@ -1,0 +1,9 @@
+# Cloudflare Pages project settings (used by `npx wrangler pages dev` locally and for the D1 binding).
+name = "lupajob"
+pages_build_output_dir = "site"
+compatibility_date = "2026-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "lupajob"
+database_id = "PUT-YOUR-D1-DATABASE-ID-HERE"

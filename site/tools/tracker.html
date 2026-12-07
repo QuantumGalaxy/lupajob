@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free Job Application Tracker — no sign-in | LupaJob</title>
+<meta name="description" content="Track every job application from LinkedIn, Indeed, Naukri and company sites on one board. Follow-up reminders, reply rates, CSV import and backup. Free, no account.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/glass.css">
+</head>
+<body data-base="../">
+<div class="shell" style="max-width:1400px">
+<header id="site-header"></header>
+<main class="stack" style="gap:20px">
+  <div class="glass pad row between">
+    <div class="stack" style="gap:4px">
+      <h1 style="font-size:clamp(26px,3vw,34px);letter-spacing:-.8px">Application Tracker</h1>
+      <span class="small muted" id="saved-note">Saved on this device</span>
+    </div>
+    <div class="row">
+      <button class="btn sm" id="compare" type="button" disabled>Compare selected</button>
+      <button class="btn sm" id="import" type="button">Import CSV</button>
+      <button class="btn sm" id="export-csv" type="button">Export CSV</button>
+      <button class="btn sm" id="backup" type="button">Backup</button>
+      <button class="btn sm" id="restore" type="button">Restore</button>
+      <button class="btn primary" id="add" type="button">+ Add job</button>
+      <input type="file" id="file-csv" accept=".csv,text/csv" hidden>
+      <input type="file" id="file-json" accept=".json,application/json" hidden>
+    </div>
+  </div>
+
+  <p class="notice" id="backup-notice" hidden></p>
+
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))" id="stats"></div>
+
+  <div class="board" id="board" aria-label="Applications board"></div>
+
+  <p class="small muted">Tip: drag cards between columns, or use the ← → buttons on phones. Applications with no reply after 30 days move to Closed automatically — you can reopen them anytime.</p>
+</main>
+<footer id="site-footer"></footer>
+</div>
+
+<dialog id="job-dlg" aria-labelledby="job-dlg-title">
+  <form method="dialog" class="dialog-body" id="job-form">
+    <h3 id="job-dlg-title">Add job</h3>
+    <div class="fields">
+      <div class="field"><label for="j-title">Job title</label><input type="text" id="j-title" required></div>
+      <div class="field"><label for="j-company">Company</label><input type="text" id="j-company"></div>
+      <div class="field"><label for="j-location">Location</label><input type="text" id="j-location" placeholder="City or Remote"></div>
+      <div class="field"><label for="j-source">Found on</label>
+        <select id="j-source"><option>LinkedIn</option><option>Indeed</option><option>Naukri</option><option>Company site</option><option>Glassdoor</option><option>OCC / Computrabajo</option><option>Job Bank</option><option>Referral</option><option>Recruiter</option><option>Other</option></select></div>
+      <div class="field"><label for="j-url">Job link</label><input type="url" id="j-url"></div>
+      <div class="field"><label for="j-salary">Salary (as posted)</label><input type="text" id="j-salary" placeholder="$80k–95k, ₹12–18 LPA…"></div>
+      <div class="field"><label for="j-status">Status</label><select id="j-status"></select></div>
+      <div class="field"><label for="j-applied">Applied on</label><input type="date" id="j-applied"></div>
+      <div class="field"><label for="j-interview">Interview date</label><input type="datetime-local" id="j-interview" style="width:100%;padding:11px 13px;border-radius:13px;border:1px solid var(--edge);background:var(--glass-3);font:inherit"></div>
+      <div class="field"><label for="j-email">Recruiter email</label><input type="email" id="j-email"></div>
+      <div class="field"><label for="j-work">Work type</label><select id="j-work"><option value="">—</option><option>On-site</option><option>Hybrid</option><option>Remote</option></select></div>
+      <div class="field"><label for="j-closed">Closed reason</label><select id="j-closed"><option value="">—</option><option>Rejected</option><option>No reply 30+ days</option><option>Withdrew</option><option>Accepted elsewhere</option><option>Accepted</option><option>Declined offer</option><option>Ghost/scam</option></select></div>
+    </div>
+    <div class="field"><label for="j-notes">Notes</label><textarea id="j-notes" rows="3" placeholder="Who you spoke to, what they asked, next steps…"></textarea></div>
+    <details><summary class="small" style="cursor:pointer">Job description (optional, used by Match and Compare)</summary><textarea id="j-desc" rows="5" style="margin-top:8px"></textarea></details>
+    <div class="row"><button class="btn primary" value="ok">Save</button><button class="btn" value="cancel" formnovalidate>Cancel</button><span class="spacer"></span><button class="btn danger sm" id="j-delete" value="delete" formnovalidate hidden>Delete</button></div>
+  </form>
+</dialog>
+
+<script type="module">
+import { renderChrome, jobs, STATUSES, esc, daysSince, fmtDate, download, toast, settings, $, $$ } from '../assets/js/core.js';
+import { parseSalary, formatRange } from '../assets/js/salary.js';
+renderChrome('tracker');
+
+const FOLLOW_DAYS = 7, CLOSE_DAYS = 30;
+let editing = null; const selected = new Set();
+$('#j-status').innerHTML = STATUSES.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+
+function lastTouch(j) {
+  const dates = [j.appliedAt, j.statusAt, ...(j.followUps || [])].filter(Boolean).map(d => new Date(d).getTime());
+  return dates.length ? new Date(Math.max(...dates)).toISOString() : j.createdAt;
+}
+function followDue(j) { return j.status === 'applied' && daysSince(lastTouch(j)) >= FOLLOW_DAYS && (j.followUps || []).length < 2; }
+
+function autoClose() {
+  let n = 0;
+  for (const j of jobs.all()) if (j.status === 'applied' && daysSince(lastTouch(j)) >= CLOSE_DAYS) { jobs.update(j.id, { status: 'closed', closedReason: 'No reply 30+ days' }); n++; }
+  if (n) toast(`${n} application${n > 1 ? 's' : ''} with no reply for 30+ days moved to Closed`);
+}
+
+function tags(j) {
+  const t = [];
+  if (j.ghostScore != null) { const g = Math.max(j.ghostScore, j.scamScore || 0); t.push(`<span class="tag ${g >= 50 ? 'red' : g >= 25 ? 'amber' : 'green'}">Risk ${g}</span>`); }
+  if (j.matchScore != null) t.push(`<span class="tag ${j.matchScore >= 70 ? 'green' : j.matchScore >= 50 ? 'amber' : 'red'}">Match ${j.matchScore}%</span>`);
+  const s = parseSalary(j.salaryText, settings.get().country); if (s) t.push(`<span class="tag gray">${esc(formatRange(s))}</span>`);
+  if (followDue(j)) t.push(`<span class="tag amber">Follow up today</span>`);
+  if (j.status === 'applied' && j.appliedAt) t.push(`<span class="tag gray">Applied ${daysSince(j.appliedAt)}d ago</span>`);
+  if (j.status === 'interview' && j.interviewAt) t.push(`<span class="tag green">Interview ${new Date(j.interviewAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>`);
+  if (j.status === 'closed' && j.closedReason) t.push(`<span class="tag ${/accept/i.test(j.closedReason) && !/elsewhere/.test(j.closedReason) ? 'green' : 'red'}">${esc(j.closedReason)}</span>`);
+  return t.join(' ');
+}
+
+function card(j) {
+  const idx = STATUSES.findIndex(s => s.id === j.status);
+  const due = followDue(j);
+  return `<article class="job" draggable="true" data-id="${j.id}" aria-label="${esc(j.title)} at ${esc(j.company)}">
+    <div class="row between" style="gap:6px;flex-wrap:nowrap">
+      <h4>${esc(j.title)}</h4>
+      <input type="checkbox" class="pick" data-id="${j.id}" aria-label="Select for compare" ${selected.has(j.id) ? 'checked' : ''}>
+    </div>
+    <span class="meta">${esc(j.company || '—')} · ${esc(j.source || '')}${j.location ? ' · ' + esc(j.location) : ''}</span>
+    <div class="row" style="gap:6px">${tags(j)}</div>
+    ${due ? `<div class="stack" style="gap:6px;padding-top:4px"><span class="small" style="font-weight:600">Heard back?</span>
+      <div class="row" style="gap:6px">
+        <a class="btn sm" href="follow-up.html?job=${j.id}&type=nudge">No reply → follow up</a>
+        <button class="btn sm" data-act="interview" data-id="${j.id}">Interview</button>
+        <button class="btn sm" data-act="rejected" data-id="${j.id}">Rejected</button>
+        <button class="btn sm" data-act="offer" data-id="${j.id}">Offer</button>
+      </div></div>` : ''}
+    ${j.status === 'interview' ? `<a class="btn sm" href="follow-up.html?job=${j.id}&type=thanks">Send thank-you</a>` : ''}
+    ${j.status === 'offer' ? `<a class="btn sm" href="job-compare.html?ids=${j.id}">Compare offer</a>` : ''}
+    <div class="row" style="gap:6px">
+      <button class="btn sm" data-act="left" data-id="${j.id}" ${idx === 0 ? 'disabled' : ''} aria-label="Move left">←</button>
+      <button class="btn sm" data-act="right" data-id="${j.id}" ${idx === STATUSES.length - 1 ? 'disabled' : ''} aria-label="Move right">→</button>
+      <button class="btn sm" data-act="edit" data-id="${j.id}">Edit</button>
+      ${j.url ? `<a class="btn sm" href="${esc(j.url)}" target="_blank" rel="noopener">Open ↗</a>` : ''}
+    </div>
+  </article>`;
+}
+
+function render() {
+  const list = jobs.all();
+  $('#board').innerHTML = STATUSES.map(s => {
+    const items = list.filter(j => j.status === s.id);
+    return `<section class="glass col" data-status="${s.id}" aria-label="${s.name}">
+      <div class="col-head"><span class="row" style="gap:8px"><span class="dot" style="background:${s.color}"></span>${s.name}</span><span class="small muted">${items.length}</span></div>
+      ${items.map(card).join('') || '<p class="small muted" style="padding:4px">Nothing here yet.</p>'}
+    </section>`;
+  }).join('');
+  const applied = list.filter(j => j.appliedAt).length;
+  const replied = list.filter(j => j.appliedAt && (['interview', 'offer'].includes(j.status) || (j.status === 'closed' && /rejected|accept|declined/i.test(j.closedReason || '')))).length;
+  const stat = (label, value, warn) => `<div class="glass pad stack" style="gap:2px;padding:16px 18px;${warn ? 'background:rgba(255,255,255,.38)' : ''}"><span class="small ${warn ? '' : 'muted'}" style="font-weight:600;${warn ? 'color:var(--amber)' : ''}">${label}</span><span style="font-size:30px;font-weight:700">${value}</span></div>`;
+  $('#stats').innerHTML = stat('Tracked', list.length) + stat('Applied', applied) + stat('Reply rate', applied ? Math.round(replied / applied * 100) + '%' : '—') +
+    stat('Interviews', list.filter(j => j.status === 'interview' || j.interviewAt).length) + stat('Follow-ups due', list.filter(followDue).length, list.some(followDue));
+  const s = settings.get();
+  $('#saved-note').textContent = 'Saved on this device' + (s.lastBackup ? ` · last backup ${fmtDate(s.lastBackup)}` : ' · not backed up yet');
+  const stale = list.length >= 3 && (!s.lastBackup || daysSince(s.lastBackup) >= 14);
+  $('#backup-notice').hidden = !stale;
+  $('#backup-notice').textContent = 'Your tracker lives only in this browser. Clearing browser data deletes it — press Backup to save a copy file (takes 2 seconds).';
+  $('#compare').disabled = selected.size < 2;
+  $('#compare').textContent = selected.size ? `Compare selected (${selected.size})` : 'Compare selected';
+}
+
+/* interactions */
+$('#board').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const id = b.dataset.id, j = jobs.get(id); const idx = STATUSES.findIndex(s => s.id === j.status);
+  const act = b.dataset.act;
+  if (act === 'edit') return openDlg(j);
+  if (act === 'left') jobs.update(id, { status: STATUSES[idx - 1].id });
+  if (act === 'right') jobs.update(id, { status: STATUSES[idx + 1].id });
+  if (act === 'interview') { jobs.update(id, { status: 'interview' }); openDlg(jobs.get(id)); toast('Moved to Interview — add the date'); }
+  if (act === 'rejected') { jobs.update(id, { status: 'closed', closedReason: 'Rejected' }); toast('Closed as rejected. On to the next one.'); }
+  if (act === 'offer') { jobs.update(id, { status: 'offer' }); toast('Congratulations! Compare it before you accept.'); }
+  render();
+});
+$('#board').addEventListener('change', e => {
+  if (!e.target.matches('.pick')) return;
+  e.target.checked ? selected.add(e.target.dataset.id) : selected.delete(e.target.dataset.id);
+  if (selected.size > 4) { selected.delete(e.target.dataset.id); e.target.checked = false; toast('Compare up to 4 jobs'); }
+  render();
+});
+$('#board').addEventListener('dragstart', e => { const c = e.target.closest('.job'); if (c) e.dataTransfer.setData('text/plain', c.dataset.id); });
+$('#board').addEventListener('dragover', e => { const col = e.target.closest('.col'); if (col) { e.preventDefault(); $$('.col').forEach(c => c.classList.toggle('drop', c === col)); } });
+$('#board').addEventListener('dragleave', e => { if (!e.relatedTarget || !e.relatedTarget.closest?.('.col')) $$('.col').forEach(c => c.classList.remove('drop')); });
+$('#board').addEventListener('drop', e => {
+  const col = e.target.closest('.col'); if (!col) return; e.preventDefault();
+  const id = e.dataTransfer.getData('text/plain'); if (id) jobs.update(id, { status: col.dataset.status });
+  render();
+});
+$('#compare').addEventListener('click', () => { location.href = 'job-compare.html?ids=' + [...selected].join(','); });
+
+/* add / edit */
+function openDlg(j) {
+  editing = j ? j.id : null;
+  $('#job-dlg-title').textContent = j ? 'Edit job' : 'Add job';
+  const v = (id, val) => { $(id).value = val ?? ''; };
+  v('#j-title', j?.title); v('#j-company', j?.company); v('#j-location', j?.location); v('#j-source', j?.source || 'LinkedIn');
+  v('#j-url', j?.url); v('#j-salary', j?.salaryText); v('#j-status', j?.status || 'saved'); v('#j-email', j?.contactEmail);
+  v('#j-applied', j?.appliedAt ? j.appliedAt.slice(0, 10) : ''); v('#j-interview', j?.interviewAt ? j.interviewAt.slice(0, 16) : '');
+  v('#j-work', j?.workType); v('#j-closed', j?.closedReason); v('#j-notes', j?.notes); v('#j-desc', j?.description);
+  $('#j-delete').hidden = !j; $('#job-dlg').showModal();
+}
+$('#add').addEventListener('click', () => openDlg(null));
+$('#job-dlg').addEventListener('close', () => {
+  const rv = $('#job-dlg').returnValue;
+  if (rv === 'delete' && editing) { if (confirm('Delete this job from your tracker?')) { jobs.remove(editing); selected.delete(editing); } render(); return; }
+  if (rv !== 'ok') return;
+  const data = {
+    title: $('#j-title').value.trim() || 'Untitled job', company: $('#j-company').value.trim(), location: $('#j-location').value.trim(),
+    source: $('#j-source').value, url: $('#j-url').value.trim(), salaryText: $('#j-salary').value.trim(), status: $('#j-status').value,
+    contactEmail: $('#j-email').value.trim(), workType: $('#j-work').value, closedReason: $('#j-closed').value, notes: $('#j-notes').value, description: $('#j-desc').value,
+    interviewAt: $('#j-interview').value ? new Date($('#j-interview').value).toISOString() : null,
+  };
+  if ($('#j-applied').value) data.appliedAt = new Date($('#j-applied').value + 'T12:00:00').toISOString();
+  if (editing) jobs.update(editing, data); else jobs.add(data);
+  render();
+});
+
+/* CSV + backup */
+const COLS = ['title', 'company', 'location', 'source', 'url', 'status', 'salaryText', 'appliedAt', 'interviewAt', 'closedReason', 'contactEmail', 'notes'];
+const csvCell = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+$('#export-csv').addEventListener('click', () => {
+  const rows = [COLS.join(',')].concat(jobs.all().map(j => COLS.map(c => csvCell(j[c])).join(',')));
+  download('applications.csv', rows.join('\n'), 'text/csv');
+});
+function parseCSV(text) {
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') q = false; else cell += ch; }
+    else if (ch === '"') q = true; else if (ch === ',') { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += ch;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(r => r.some(c => c.trim()));
+}
+const HEAD_MAP = { title: /title|role|position|job/i, company: /company|employer|organi/i, location: /location|city/i, source: /source|site|board|platform/i,
+  url: /url|link/i, status: /status|stage/i, salaryText: /salary|pay|ctc|comp/i, appliedAt: /applied|date/i, notes: /note/i, contactEmail: /email|contact/i };
+$('#import').addEventListener('click', () => $('#file-csv').click());
+$('#file-csv').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return; const rows = parseCSV(await f.text()); e.target.value = '';
+  if (rows.length < 2) return toast('No rows found in that file');
+  const head = rows[0]; const map = {};
+  head.forEach((h, i) => { for (const [k, re] of Object.entries(HEAD_MAP)) if (!(k in map) && re.test(h)) { map[k] = i; break; } });
+  if (!('title' in map)) return toast('Could not find a "title" or "role" column');
+  let n = 0;
+  for (const r of rows.slice(1)) {
+    const j = {}; for (const [k, i] of Object.entries(map)) j[k] = (r[i] || '').trim();
+    const st = (j.status || '').toLowerCase(); j.status = STATUSES.find(s => st.includes(s.id))?.id || (j.appliedAt ? 'applied' : 'saved');
+    if (j.appliedAt) { const d = new Date(j.appliedAt); j.appliedAt = isNaN(d) ? null : d.toISOString(); }
+    if (j.title) { jobs.add(j); n++; }
+  }
+  toast(`Imported ${n} job${n === 1 ? '' : 's'}`); render();
+});
+$('#backup').addEventListener('click', () => {
+  const data = { app: 'lupajob', version: 1, exportedAt: new Date().toISOString(), jobs: jobs.all(),
+    answers: JSON.parse(localStorage.getItem('lj.answers') || 'null'), resume: JSON.parse(localStorage.getItem('lj.resume') || 'null') };
+  download(`lupajob-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data, null, 2), 'application/json');
+  settings.set({ lastBackup: new Date().toISOString() }); render();
+});
+$('#restore').addEventListener('click', () => $('#file-json').click());
+$('#file-json').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return; e.target.value = '';
+  try {
+    const data = JSON.parse(await f.text()); if (!Array.isArray(data.jobs)) throw 0;
+    if (!confirm(`Restore ${data.jobs.length} jobs from this backup? Jobs with the same ID will be replaced; others are kept.`)) return;
+    const cur = jobs.all(); const ids = new Set(data.jobs.map(j => j.id));
+    jobs.saveAll(data.jobs.concat(cur.filter(j => !ids.has(j.id))));
+    if (data.answers) localStorage.setItem('lj.answers', JSON.stringify(data.answers));
+    if (data.resume) localStorage.setItem('lj.resume', JSON.stringify(data.resume));
+    toast('Backup restored'); render();
+  } catch { toast('That file is not a LupaJob backup'); }
+});
+
+autoClose(); render();
+if (new URLSearchParams(location.search).get('add') === '1') openDlg(null);
+</script>
+</body>
+</html>

@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jobs near you — real openings with pay ranges | LupaJob</title>
+<meta name="description" content="Find real job openings near you, collected daily from employers' own career sites. Nearest first, pay ranges on every job, your resume fit score and your dealbreakers. Free, no sign-in. USA, Canada, India and Mexico.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/glass.css">
+<style>
+  .bar-top { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: 10px; align-items: end; }
+  @media (max-width: 760px) { .bar-top { grid-template-columns: 1fr; } }
+  .loc-wrap { position: relative; }
+  .sugg { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; margin-top: 4px; padding: 6px; display: grid; gap: 2px; background: rgba(255,255,255,.92); border-radius: 14px; box-shadow: var(--shadow); }
+  .sugg button { text-align: left; border: 0; background: transparent; padding: 8px 10px; border-radius: 10px; font: inherit; cursor: pointer; color: var(--ink); }
+  .sugg button:hover, .sugg button:focus { background: rgba(21,24,28,.06); }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .filters select { width: auto; min-height: 38px; padding: 6px 10px; }
+  .jobcard { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; padding: 16px 18px; }
+  .jobcard h3 { font-size: 17px; margin: 0; line-height: 1.3; }
+  .jobcard h3 a { color: inherit; text-decoration: none; } .jobcard h3 a:hover { text-decoration: underline; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; color: var(--muted); }
+  .pay { font-weight: 600; color: var(--ink); }
+  .pay.est { font-weight: 500; }
+  .side { text-align: right; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+  .fit { font-size: 22px; font-weight: 700; line-height: 1; }
+  .acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+  .more { grid-column: 1 / -1; }
+  @media (max-width: 600px) { .jobcard { grid-template-columns: 1fr; } .side { text-align: left; align-items: flex-start; flex-direction: row; flex-wrap: wrap; } }
+  details.prefs summary { cursor: pointer; font-weight: 600; }
+  .sample { background: rgba(161,92,7,.12); border: 1px solid rgba(161,92,7,.35); }
+</style>
+</head>
+<body data-base="../">
+<div class="shell">
+<header id="site-header"></header>
+<main class="stack" style="gap:18px">
+  <div class="glass pad-lg stack" style="gap:10px">
+    <span class="eyebrow group-apps">Applications</span>
+    <h1 style="font-size:clamp(30px,4vw,46px)">Jobs near you</h1>
+    <p class="lead">Real openings collected every day from employers' own career sites — nearest first, with a pay range on every job and how well you fit.</p>
+    <div class="notice small sample" id="sample-note" hidden>You're looking at <strong>sample data</strong> with made-up companies, so you can try the page. Real jobs appear once the daily collector runs.</div>
+  </div>
+
+  <section class="glass pad stack" aria-label="Search">
+    <div class="bar-top">
+      <div class="field loc-wrap"><label for="loc">Near</label>
+        <div class="row" style="gap:6px;flex-wrap:nowrap"><input id="loc" autocomplete="off" placeholder="City, e.g. Pune or Austin"><button class="btn sm" id="geo" type="button" title="Use my location">📍</button></div>
+        <div class="sugg" id="sugg" hidden></div></div>
+      <div class="field"><label for="q">Job title, skill or company</label><input id="q" type="search" placeholder="data analyst, nurse, Python…"></div>
+      <div class="field"><label for="radius">Within</label><select id="radius" style="width:auto"></select></div>
+    </div>
+    <div class="filters">
+      <div class="seg" role="group" aria-label="Work type" id="wt">
+        <button type="button" data-v="all" aria-pressed="true">All</button><button type="button" data-v="onsite" aria-pressed="false">Near me</button><button type="button" data-v="remote" aria-pressed="false">Remote</button>
+      </div>
+      <select id="age" aria-label="Posted"><option value="0">Any date</option><option value="3">Last 3 days</option><option value="7">Last week</option><option value="14">Last 2 weeks</option><option value="30">Last month</option></select>
+      <select id="level" aria-label="Level"><option value="">Any level</option><option value="intern">Intern</option><option value="entry">Entry level</option><option value="mid">Mid level</option><option value="senior">Senior</option><option value="lead">Lead / manager</option></select>
+      <label class="chip" style="cursor:pointer"><input type="checkbox" id="paid"> Pay posted</label>
+      <select id="sort" aria-label="Sort"><option value="near">Nearest first</option><option value="fit">Best fit</option><option value="new">Newest</option><option value="pay">Highest pay</option></select>
+    </div>
+    <details class="prefs" id="prefs">
+      <summary>My dealbreakers <span class="small muted" id="db-count"></span></summary>
+      <div class="fields" style="margin-top:12px">
+        <div class="field"><label for="p-min">Minimum pay per year (<span id="p-cur"></span>)</label><input id="p-min" inputmode="numeric" placeholder="e.g. 60000 or 12 LPA"></div>
+        <div class="field"><label for="p-words">Hide titles with these words</label><input id="p-words" placeholder="senior, sales, night shift"></div>
+        <div class="field"><label for="p-cos">Hide these companies</label><input id="p-cos" placeholder="comma-separated"></div>
+        <div class="field"><label for="p-titles">Roles I'm looking for (for fit score)</label><input id="p-titles" placeholder="data analyst, business analyst"></div>
+      </div>
+      <div class="row small" style="margin-top:10px;gap:16px">
+        <label><input type="checkbox" id="p-spons"> I need visa sponsorship</label>
+        <label><input type="checkbox" id="p-cit"> I'm not a citizen / no security clearance</label>
+        <label><input type="checkbox" id="p-agency"> Hide recruitment agencies</label>
+      </div>
+      <p class="small muted">Saved only in this browser. Jobs that break a dealbreaker are hidden — you can still show them.</p>
+    </details>
+    <div class="row small muted" id="resume-line"></div>
+  </section>
+
+  <div class="row between" style="align-items:center">
+    <div id="count" class="small" aria-live="polite"></div>
+    <div class="small muted" id="fresh"></div>
+  </div>
+  <div class="stack" id="list" style="gap:12px"></div>
+  <div class="row" style="justify-content:center"><button class="btn" id="more" type="button" hidden>Show more</button></div>
+  <p class="small muted" id="attrib"></p>
+</main>
+<footer id="site-footer"></footer>
+</div>
+<script type="module">
+import { renderChrome, settings, store, jobs, toast, esc, $, $$, COUNTRIES } from '../assets/js/core.js';
+import { findCity, nearestCity, km } from '../assets/js/geo.js';
+import { formatMoney } from '../assets/js/salary.js';
+import { estimateFor } from '../assets/js/estimates.js';
+import { roleKey } from '../assets/js/roles.js';
+import { resumeProfile, fitScore, dealbreakers } from '../assets/js/fit.js';
+import { resumeToText } from '../assets/js/resume-model.js';
+import { parseCtc } from '../assets/js/ctc.js';
+renderChrome('jobs');
+
+const PAGE = 25;
+let data = null, est = null, shown = PAGE, showHidden = false, descCache = {};
+const st = Object.assign({ wt: 'all', age: '0', level: '', paid: false, sort: 'near', radius: 50, q: '' }, store.get('jobsFilters', {}));
+let prefs = Object.assign({ minPay: 0, excludeWords: '', excludeCompanies: '', titles: '', needSponsorship: false, notCitizen: false, noAgencies: false }, store.get('dealbreakers', {}));
+let home = store.get('home', null);
+const country = () => settings.get().country || 'US';
+const useMiles = () => country() === 'US';
+const dist = d => d == null ? '' : useMiles() ? `${Math.round(d * 0.621)} mi` : `${Math.round(d)} km`;
+
+// ---------- resume ----------
+function profile() {
+  const txt = store.get('resumeText', '') || (store.get('resume', null) ? resumeToText(store.get('resume')) : '');
+  const titles = prefs.titles ? prefs.titles.split(',') : (store.get('resume', null)?.experience || []).slice(0, 2).map(e => e.role);
+  return resumeProfile(txt, titles);
+}
+let prof = profile();
+function resumeLine() {
+  $('#resume-line').innerHTML = prof.hasText
+    ? `✓ Fit scores use your saved resume (${prof.skills.size} skills${prof.years ? ', ' + prof.years + ' years' : ''}). <a href="resume-match.html">Update it</a>`
+    : `Add your resume once to see a fit score on every job: <a href="resume-match.html">Resume Match</a> (tick "remember") or the <a href="resume-builder.html">Resume Builder</a>.`;
+}
+
+// ---------- location ----------
+function setHome(c, label) {
+  home = { lat: c.lat, lng: c.lng, name: label || c.name, country: c.country };
+  store.set('home', home); $('#loc').value = home.name; $('#sugg').hidden = true; shown = PAGE; render();
+}
+$('#loc').addEventListener('input', () => {
+  const m = findCity($('#loc').value, country());
+  $('#sugg').hidden = !m.length || !$('#loc').value.trim();
+  $('#sugg').innerHTML = m.map((c, i) => `<button type="button" data-i="${i}">${esc(c.name)}, ${esc(c.region)}</button>`).join('');
+  $$('#sugg button').forEach(b => b.addEventListener('click', () => setHome(m[+b.dataset.i], m[+b.dataset.i].name)));
+});
+$('#loc').addEventListener('keydown', e => { if (e.key === 'Enter') { const b = $('#sugg button'); if (b) b.click(); } if (e.key === 'Escape') $('#sugg').hidden = true; });
+$('#geo').addEventListener('click', () => {
+  if (!navigator.geolocation) return toast('Location not available — type your city');
+  navigator.geolocation.getCurrentPosition(p => {
+    const c = nearestCity(p.coords.latitude, p.coords.longitude);
+    if (c && c.country !== country()) { settings.set({ country: c.country }); }
+    setHome({ lat: p.coords.latitude, lng: p.coords.longitude, country: c?.country }, c ? `Near ${c.name}` : 'My location');
+    if (c && c.country !== data?.country) load();
+  }, () => toast('Could not get your location — type your city instead'), { timeout: 10000, maximumAge: 6e5 });
+});
+
+// ---------- filters ----------
+function radiusOptions() {
+  const opts = useMiles() ? [[16, '10 mi'], [40, '25 mi'], [80, '50 mi'], [160, '100 mi'], [0, 'Any distance']] : [[10, '10 km'], [25, '25 km'], [50, '50 km'], [100, '100 km'], [0, 'Any distance']];
+  $('#radius').innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+  if (!opts.some(([v]) => v == st.radius)) st.radius = opts[2][0];
+  $('#radius').value = st.radius;
+}
+function bindFilters() {
+  $('#q').value = st.q; $('#age').value = st.age; $('#level').value = st.level; $('#paid').checked = st.paid; $('#sort').value = st.sort;
+  $$('#wt button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === st.wt));
+  const save = () => { store.set('jobsFilters', st); shown = PAGE; render(); };
+  $('#q').addEventListener('input', () => { st.q = $('#q').value; save(); });
+  for (const id of ['age', 'level', 'sort', 'radius']) $('#' + id).addEventListener('change', () => { st[id] = $('#' + id).value; save(); });
+  $('#paid').addEventListener('change', () => { st.paid = $('#paid').checked; save(); });
+  $$('#wt button').forEach(b => b.addEventListener('click', () => { st.wt = b.dataset.v; $$('#wt button').forEach(x => x.setAttribute('aria-pressed', x === b)); save(); }));
+  // dealbreakers
+  $('#p-cur').textContent = COUNTRIES[country()]?.currency || 'USD';
+  $('#p-min').value = prefs.minPay || ''; $('#p-words').value = prefs.excludeWords; $('#p-cos').value = prefs.excludeCompanies; $('#p-titles').value = prefs.titles;
+  $('#p-spons').checked = prefs.needSponsorship; $('#p-cit').checked = prefs.notCitizen; $('#p-agency').checked = prefs.noAgencies;
+  const savePrefs = () => {
+    const raw = $('#p-min').value.trim();
+    prefs = { minPay: country() === 'IN' ? parseCtc(raw) : (+raw.replace(/[^\d.]/g, '') * (/k$/i.test(raw) ? 1000 : 1) || 0), excludeWords: $('#p-words').value, excludeCompanies: $('#p-cos').value, titles: $('#p-titles').value,
+      needSponsorship: $('#p-spons').checked, notCitizen: $('#p-cit').checked, noAgencies: $('#p-agency').checked };
+    store.set('dealbreakers', prefs); prof = profile(); resumeLine(); shown = PAGE; render();
+  };
+  let tmr; $$('#prefs input').forEach(i => i.type === 'checkbox' ? i.addEventListener('change', savePrefs) : i.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(savePrefs, 400); }));
+}
+
+// ---------- data ----------
+async function load() {
+  const cc = country();
+  $('#list').innerHTML = '<div class="glass pad muted">Loading jobs…</div>';
+  try {
+    const [d, s, m] = await Promise.all([
+      fetch(`../data/jobs/${cc}.json`).then(r => r.ok ? r.json() : null),
+      fetch(`../data/salary/${cc}.json`).then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch('../data/meta.json').then(r => r.ok ? r.json() : null).catch(() => null),
+    ]);
+    data = d || { jobs: [], country: cc }; est = s?.roles || {};
+    const remote = await fetch('../data/jobs/REMOTE.json').then(r => r.ok ? r.json() : null).catch(() => null);
+    if (remote?.jobs?.length) data.jobs = data.jobs.concat(remote.jobs.map(j => ({ ...j, rm: 1, worldwide: 1 })));
+    $('#sample-note').hidden = !m?.sample;
+    $('#fresh').textContent = d?.generatedAt ? 'Updated ' + new Date(d.generatedAt).toLocaleDateString() : '';
+    const srcs = new Set(data.jobs.map(j => j.s));
+    $('#attrib').innerHTML = (srcs.has('adzuna') ? 'Some jobs by <a href="https://www.adzuna.com" rel="noopener">Adzuna</a>. ' : '') + (srcs.has('jooble') ? 'Some jobs by <a href="https://jooble.org" rel="noopener">Jooble</a>. ' : '') + 'Every job links to the original posting — always apply on the employer\'s own site when you can.';
+    if (!home || home.country !== cc) { const first = findCity({ US: 'New York', CA: 'Toronto', IN: 'Bengaluru', MX: 'Mexico City' }[cc], cc)[0]; if (!home || home.country !== cc) { home = null; $('#loc').value = ''; $('#loc').placeholder = `Your city, e.g. ${first?.name}`; } }
+    else $('#loc').value = home.name;
+  } catch (e) { console.error(e); data = { jobs: [] }; }
+  radiusOptions(); render();
+}
+
+function enrich(j) {
+  const d = home && j.la != null ? Math.min(km(home, { lat: j.la, lng: j.lo }), ...(j.ec || []).map(c => km(home, c) ?? Infinity)) : null;
+  const fit = fitScore(prof, j);
+  const e = j.sal ? null : estimateFor(j.t, j.ci, est);
+  const breaks = dealbreakers(j, { ...prefs, currency: COUNTRIES[country()]?.currency, home });
+  const age = j.p ? Math.max(0, Math.round((Date.now() - Date.parse(j.p)) / 864e5)) : null;
+  return { j, d, fit, e, breaks, age, level: roleKey(j.t).level };
+}
+
+function render() {
+  if (!data) return;
+  const q = st.q.trim().toLowerCase(), maxAge = +st.age, rad = +st.radius;
+  let rows = data.jobs.map(enrich).filter(x => {
+    const j = x.j;
+    if (q && !(`${j.t} ${j.c} ${(j.sk || []).join(' ')} ${j.d || ''}`.toLowerCase().includes(q))) return false;
+    if (st.wt === 'remote' && !j.rm) return false;
+    if (st.wt === 'onsite' && j.rm) return false;
+    if (maxAge && (x.age == null || x.age > maxAge)) return false;
+    if (st.level && x.level !== st.level) return false;
+    if (st.paid && !j.sal) return false;
+    if (home && rad && !j.rm && (x.d == null || x.d > rad)) return false;
+    return true;
+  });
+  const hidden = rows.filter(x => x.breaks.length);
+  if (!showHidden) rows = rows.filter(x => !x.breaks.length);
+  const payOf = x => x.j.sal?.annualMid || x.e?.p50 || 0;
+  const sorters = {
+    near: (a, b) => ((a.j.rm ? 1 : 0) - (b.j.rm ? 1 : 0)) || ((a.d ?? 1e9) - (b.d ?? 1e9)) || ((a.age ?? 99) - (b.age ?? 99)),
+    fit: (a, b) => (b.fit.score ?? -1) - (a.fit.score ?? -1),
+    new: (a, b) => (a.age ?? 999) - (b.age ?? 999),
+    pay: (a, b) => payOf(b) - payOf(a),
+  };
+  if (!home && st.sort === 'near') rows.sort(sorters.new); else rows.sort(sorters[st.sort]);
+  $('#db-count').textContent = [prefs.minPay && 'min pay', prefs.excludeWords && 'words', prefs.excludeCompanies && 'companies', prefs.needSponsorship && 'sponsorship', prefs.notCitizen && 'citizenship', prefs.noAgencies && 'no agencies'].filter(Boolean).join(' · ');
+  $('#count').innerHTML = `<strong>${rows.length.toLocaleString()}</strong> jobs${home ? ' near ' + esc(home.name.replace(/^Near /, '')) : ''}` +
+    (hidden.length ? ` · <button class="btn sm" id="toggle-hidden" type="button">${showHidden ? 'Hide' : 'Show'} ${hidden.length} hidden by dealbreakers</button>` : '') +
+    (!home ? ' · <span class="muted">add your city to sort by distance</span>' : '');
+  $('#toggle-hidden')?.addEventListener('click', () => { showHidden = !showHidden; render(); });
+  const page = rows.slice(0, shown);
+  $('#list').innerHTML = page.length ? page.map(card).join('') : `<div class="glass pad stack"><strong>No jobs match.</strong><span class="muted">Try a wider distance, "Any date", or clear the search.${data.jobs.length ? '' : ' (No job data loaded yet.)'}</span></div>`;
+  $('#more').hidden = rows.length <= shown;
+  $$('[data-save]').forEach(b => b.addEventListener('click', () => save(b.dataset.save)));
+  $$('[data-desc]').forEach(b => b.addEventListener('click', () => details(b.dataset.desc, b)));
+  $$('[data-check]').forEach(b => b.addEventListener('click', () => ghost(b.dataset.check)));
+}
+$('#more').addEventListener('click', () => { shown += PAGE; render(); });
+
+function money(n, cur) { return formatMoney(n, cur, true); }
+function payHTML(x) {
+  const j = x.j, cur = COUNTRIES[country()]?.currency;
+  if (j.sal) {
+    const s = j.sal, per = { year: '/yr', month: '/mo', hour: '/hr', week: '/wk', day: '/day' }[s.period] || '';
+    return `<span class="pay">${money(s.min, s.currency)}${s.max && s.max !== s.min ? '–' + money(s.max, s.currency) : ''}${per}</span> <span class="small muted">posted</span>`;
+  }
+  if (x.e) return `<span class="pay est">Est. ${money(x.e.p25, cur)}–${money(x.e.p75, cur)}/yr</span> <span class="small muted" title="Middle half of ${x.e.n} posted salaries for this role${x.e.scope === 'country' ? '' : ' (' + x.e.scope + ')'}">estimate · ${x.e.n} jobs · ${x.e.confidence} confidence</span>`;
+  return '<span class="small muted">Pay not posted</span>';
+}
+function card(x) {
+  const j = x.j;
+  const where = j.rm ? (j.worldwide ? 'Remote (worldwide)' : 'Remote') + (j.ci ? ` · ${j.ci}` : '') : (j.lt || [j.ci, j.r].filter(Boolean).join(', '));
+  const ageTxt = x.age == null ? '' : x.age === 0 ? 'Today' : x.age === 1 ? 'Yesterday' : `${x.age} days ago`;
+  const longOpen = j.sd >= 45 ? `<span class="tag amber" title="We've seen this job listed for ${j.sd} days">Open ${j.sd}+ days</span>` : '';
+  const via = { greenhouse: 'company site (Greenhouse)', lever: 'company site (Lever)', ashby: 'company site (Ashby)', workday: 'company site (Workday)', smartrecruiters: 'company site (SmartRecruiters)', workable: 'company site (Workable)', recruitee: 'company site (Recruitee)', adzuna: 'Adzuna', jooble: 'Jooble', freehire: 'freehire' }[j.s] || j.s;
+  const f = x.fit;
+  return `<article class="glass jobcard">
+    <div class="stack" style="gap:6px">
+      <h3><a href="${esc(j.u)}" target="_blank" rel="noopener">${esc(j.t)}</a></h3>
+      <div class="meta"><strong style="color:var(--ink)">${esc(j.c || 'Company not named')}</strong><span>${esc(where)}${x.d != null && !j.rm ? ' · ' + dist(x.d) : ''}</span>${ageTxt ? `<span>${ageTxt}</span>` : ''}</div>
+      <div>${payHTML(x)}</div>
+      <div class="row" style="gap:6px">${longOpen}${(j.f || []).map(fl => `<span class="tag gray">${{ sponsorshipNo: 'No sponsorship', citizenship: 'Citizenship required', agency: 'Agency' }[fl] || fl}</span>`).join('')}${x.breaks.map(b => `<span class="tag red">${esc(b)}</span>`).join('')}</div>
+    </div>
+    <div class="side">
+      ${f.score != null ? `<div class="fit" style="color:${{ green: '#2F7D4F', amber: '#A15C07', red: '#B42318' }[f.band.color]}">${f.score}%</div><span class="small">${f.band.label}</span>` : '<span class="small muted">Fit: add resume</span>'}
+      <span class="small muted">via ${esc(via)}${j.ao?.length ? ' · also on ' + j.ao.filter(s => s !== j.s).join(', ') : ''}</span>
+    </div>
+    <div class="acts">
+      <a class="btn primary sm" href="${esc(j.u)}" target="_blank" rel="noopener">View & apply</a>
+      <button class="btn sm" type="button" data-save="${esc(j.id)}">Save to tracker</button>
+      <button class="btn sm" type="button" data-desc="${esc(j.id)}" aria-expanded="false">Details</button>
+      <button class="btn sm" type="button" data-check="${esc(j.id)}">Ghost check</button>
+    </div>
+    <div class="more" id="more-${esc(j.id).replace(/[^\w-]/g, '_')}" hidden></div>
+  </article>`;
+}
+
+async function snippet(j) {
+  const key = `${data.country || country()}/desc-${j.r || 'other'}`;
+  if (!descCache[key]) descCache[key] = fetch(`../data/jobs/${key}.json`).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+  return (await descCache[key])[j.id] || '';
+}
+const byId = id => data.jobs.find(j => j.id === id);
+async function details(id, btn) {
+  const j = byId(id), box = $('#more-' + id.replace(/[^\w-]/g, '_'));
+  const open = box.hidden; box.hidden = !open; btn.setAttribute('aria-expanded', open); if (!open) return;
+  box.innerHTML = '<span class="muted small">Loading…</span>';
+  const x = enrich(j), text = await snippet(j);
+  const p = x.fit.parts;
+  box.innerHTML = `<div class="panel stack small" style="gap:8px">
+    ${x.fit.score != null ? `<div><strong>Fit ${x.fit.score}%</strong> — ${[p.skills != null && `skills ${p.skills}%`, p.experience != null && `experience ${p.experience}%`, p.role != null && `role ${p.role}%`].filter(Boolean).join(' · ')}</div>` : ''}
+    ${(j.sk || []).length ? `<div>${(j.sk || []).map(s => `<span class="chip ${prof.skills.has(s) ? 'good' : ''}">${prof.skills.has(s) ? '✓ ' : ''}${esc(s)}</span>`).join(' ')}</div>` : ''}
+    ${j.y ? `<div>Asks for about ${j.y}+ years${prof.years != null ? ` — your resume shows ${prof.years}` : ''}.</div>` : ''}
+    <div style="white-space:pre-wrap">${esc(text.slice(0, 900))}${text.length > 900 ? '…' : ''}</div>
+    <div class="row"><a class="btn sm" href="resume-match.html?jd=${encodeURIComponent(id)}" data-jd="${esc(id)}">Full resume match</a><a class="btn sm" href="cover-letter.html">Cover letter</a></div>
+  </div>`;
+  box.querySelector('[data-jd]').addEventListener('click', e => { e.preventDefault(); sessionStorage.setItem('lj.jd', `${j.t}\n${j.c}\n\n${text}`); location.href = 'resume-match.html'; });
+}
+async function save(id) {
+  const j = byId(id); if (jobs.all().some(t => t.url === j.u)) return toast('Already in your tracker');
+  const text = await snippet(j);
+  const s = j.sal;
+  jobs.add({ title: j.t, company: j.c, location: j.rm ? 'Remote' : (j.lt || j.ci || ''), source: { adzuna: 'Adzuna', jooble: 'Jooble' }[j.s] || 'Company site', url: j.u,
+    salaryText: s ? `${formatMoney(s.min, s.currency, false)} - ${formatMoney(s.max, s.currency, false)} per ${s.period}` : '', workType: j.rm ? 'Remote' : '', description: text, postedAt: j.p, matchScore: enrich(j).fit.score ?? undefined });
+  toast('Saved to your tracker');
+}
+async function ghost(id) {
+  const j = byId(id), text = await snippet(j);
+  sessionStorage.setItem('lj.pendingCheck', `${j.t}\n${j.c}\n${j.lt || ''}\n${j.p ? 'Posted ' + (enrich(j).age) + ' days ago' : ''}\n\n${text}`);
+  location.href = 'ghost-check.html';
+}
+
+document.addEventListener('countrychange', () => { home = null; store.remove?.('home'); $('#p-cur').textContent = COUNTRIES[country()]?.currency; load(); });
+resumeLine(); bindFilters(); if (home) $('#loc').value = home.name; load();
+</script>
+</body>
+</html>

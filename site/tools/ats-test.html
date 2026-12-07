@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free ATS Resume Test — see what the robot reads | LupaJob</title>
+<meta name="description" content="Upload your resume (PDF or Word) and see exactly what an applicant tracking system can read: columns, text boxes, icons, missing contact details, headings and dates. Free, no sign-in, your file never leaves your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/glass.css">
+<style>
+  .check { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: start; padding: 12px 0; border-top: 1px solid rgba(255,255,255,.5); }
+  .check:first-child { border-top: 0; }
+  .ico { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 13px; font-weight: 700; }
+  .ico.pass { background: #2F7D4F; } .ico.warn { background: #A15C07; } .ico.fail { background: #B42318; }
+  .plain { white-space: pre-wrap; font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; max-height: 520px; overflow: auto; }
+</style>
+</head>
+<body data-base="../">
+<div class="shell">
+<header id="site-header"></header>
+<main class="stack" style="gap:22px">
+  <div class="glass pad-lg stack">
+    <span class="eyebrow group-resume">Resume</span>
+    <h1 style="font-size:clamp(30px,4vw,46px)">ATS Resume Test</h1>
+    <p class="lead">Most companies run your resume through an applicant tracking system before a person sees it. Upload yours and see exactly what that system can read — and what it loses.</p>
+  </div>
+
+  <section class="glass pad stack" aria-label="Upload resume">
+    <div class="dropzone" id="drop" tabindex="0" role="button" aria-label="Upload resume file">
+      <strong>Drop your resume here</strong> or click to choose<br><span class="small muted">PDF or Word (.docx). Read in your browser — never uploaded anywhere.</span>
+    </div>
+    <input type="file" id="file" accept=".pdf,.docx,.txt" hidden>
+    <p class="small muted" id="country-note"></p>
+  </section>
+
+  <section class="glass pad-lg stack" id="out" hidden aria-live="polite">
+    <div class="row between" style="align-items:flex-end">
+      <div>
+        <div class="small muted" id="fname"></div>
+        <div class="score-big" id="score"></div>
+        <div id="verdict" style="font-weight:600"></div>
+      </div>
+      <div class="row">
+        <a class="btn sm" href="resume-match.html" id="to-match">Match it to a job</a>
+        <a class="btn sm" href="ai-cliche.html" id="to-cliche">Check the wording</a>
+      </div>
+    </div>
+    <div class="bar"><span id="bar"></span></div>
+    <div class="cols-2" style="align-items:start">
+      <div class="stack"><div class="panel"><h3 style="margin-bottom:4px">Checks</h3><div id="checks"></div></div>
+        <div class="panel stack" style="gap:6px"><h3>What the ATS fills in</h3><p class="small muted">Most hiring systems copy these into their forms automatically. Anything wrong or missing here is what the recruiter sees.</p><table class="small" id="fields"></table></div></div>
+      <div class="panel stack">
+        <div class="row between"><h3>What the ATS sees</h3>
+          <div class="row"><button class="btn sm" id="copy-plain" type="button">Copy</button><button class="btn sm" id="dl-plain" type="button">Download .txt</button></div></div>
+        <p class="small muted">If something is missing, out of order or jumbled here, the ATS gets it wrong too.</p>
+        <div class="plain" id="plain"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="glass pad stack">
+    <h3>Quick rules that keep you readable</h3>
+    <ul class="stack" style="margin:0;padding-left:20px">
+      <li>One column. Put dates on the same line as the job title, not in a side column.</li>
+      <li>Standard headings: Summary, Experience, Education, Skills, Projects.</li>
+      <li>No text boxes, icons, skill-bar graphics or text inside images.</li>
+      <li>Email and phone in the body of the page, written out in plain text.</li>
+      <li>Export to PDF from Word or Google Docs — never scan or photograph a resume.</li>
+    </ul>
+    <p class="small muted">Need a clean starting point? The <a href="resume-builder.html">Resume Builder</a> makes single-column, ATS-safe resumes.</p>
+  </section>
+</main>
+<footer id="site-footer"></footer>
+</div>
+<script type="module">
+import { renderChrome, settings, COUNTRIES, setupDropzone, readFileText, loadScript, toast, copy, download, esc, $ } from '../assets/js/core.js';
+import { analyzeAts, inspectDocx, extractFields } from '../assets/js/ats.js';
+import { JSZIP_URL } from '../assets/js/resume-model.js';
+renderChrome('ats-test');
+
+const note = () => $('#country-note').textContent = `Advice is tuned for ${COUNTRIES[settings.get().country]?.name || 'the United States'} — change the country at the top.`;
+note();
+let lastInput = null, lastName = '';
+document.addEventListener('countrychange', () => { note(); if (lastInput) show(lastInput, lastName); });
+
+setupDropzone($('#drop'), $('#file'), async f => {
+  $('#drop').innerHTML = 'Reading <strong>' + esc(f.name) + '</strong>…';
+  try {
+    const ext = f.name.split('.').pop().toLowerCase();
+    let input;
+    if (ext === 'pdf') {
+      const { extractPdf } = await import('../assets/js/pdftext.js');
+      const r = await extractPdf(f);
+      input = { kind: 'pdf', text: r.text, pages: r.pages, items: r.items, images: r.images, fonts: new Set(r.items.map(i => i.font)).size };
+    } else if (ext === 'docx') {
+      const text = await readFileText(f);
+      let info = null;
+      try { await loadScript(JSZIP_URL); info = await inspectDocx(window.JSZip, await f.arrayBuffer()); } catch (e) { console.warn(e); }
+      input = { kind: 'docx', text, images: info?.images || 0, fonts: info?.fonts || 0, docx: info };
+    } else {
+      input = { kind: 'txt', text: await f.text() };
+    }
+    lastInput = input; lastName = f.name;
+    $('#drop').innerHTML = '✓ Checked <strong>' + esc(f.name) + '</strong> — drop another file to test again';
+    show(input, f.name);
+  } catch (e) {
+    console.error(e);
+    $('#drop').innerHTML = 'Could not read that file. If it is password-protected, remove the password and try again.';
+  }
+});
+
+function show(input, name) {
+  const r = analyzeAts(input, settings.get().country);
+  const col = r.score >= 80 ? '#2F7D4F' : r.score >= 55 ? '#A15C07' : '#B42318';
+  $('#fname').textContent = name;
+  $('#score').innerHTML = r.score + '<span style="font-size:18px" class="muted">/100</span>';
+  $('#verdict').textContent = r.score >= 85 ? 'ATS-friendly' : r.score >= 65 ? 'Readable, with a few risks' : r.score >= 40 ? 'Some content will be lost' : 'ATS will struggle with this file';
+  $('#verdict').style.color = col; $('#bar').style.width = r.score + '%'; $('#bar').style.background = col;
+  const sym = { pass: '✓', warn: '!', fail: '✕' };
+  $('#checks').innerHTML = r.checks.map(c => `<div class="check"><span class="ico ${c.status}" aria-label="${c.status}">${sym[c.status]}</span><div><strong>${esc(c.title)}</strong><div class="small muted">${esc(c.detail)}</div></div></div>`).join('');
+  const F = extractFields(input.text);
+  const fr = (l, v, warn) => `<tr><th scope="row" style="text-align:left;padding:6px 10px 6px 0;color:var(--muted);font-weight:600;width:130px">${l}</th><td style="padding:6px 0">${v ? esc(Array.isArray(v) ? v.join(' · ') : v) : `<span class="tag ${warn ? 'red' : 'gray'}">not found</span>`}</td></tr>`;
+  $('#fields').innerHTML = fr('Name', F.name, true) + fr('Email', F.email, true) + fr('Phone', F.phone, true) + fr('LinkedIn', F.linkedin) + fr('Job titles', F.titles, true) + fr('Dates', F.dates, true) + fr('Education', F.degree);
+  const plain = input.text.replace(/[-]/g, '□');
+  $('#plain').textContent = plain || '(nothing readable)';
+  sessionStorage.setItem('lj.clicheText', input.text);
+  $('#out').hidden = false; $('#out').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+$('#copy-plain').addEventListener('click', () => copy($('#plain').textContent, 'Text copied'));
+$('#dl-plain').addEventListener('click', () => download('resume-as-ats-sees-it.txt', $('#plain').textContent));
+</script>
+</body>
+</html>

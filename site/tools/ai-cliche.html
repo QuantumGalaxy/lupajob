@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI-Cliché Checker for resumes and cover letters — free | LupaJob</title>
+<meta name="description" content="Find the phrases that make a resume or cover letter sound AI-written or generic: clichés, weak verbs, passive voice and bullets with no numbers. Free, no sign-in, runs in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/glass.css">
+<style>
+  .hl { white-space: pre-wrap; line-height: 1.75; font-size: 15px; }
+  .hl mark { border-radius: 4px; padding: 0 2px; cursor: help; }
+  .hl mark.cliche { background: rgba(180,35,24,.16); box-shadow: inset 0 -2px 0 #B42318; }
+  .hl mark.weak { background: rgba(161,92,7,.16); box-shadow: inset 0 -2px 0 #A15C07; }
+  .hl mark.passive { background: rgba(31,95,168,.14); box-shadow: inset 0 -2px 0 #1F5FA8; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; }
+  .legend span::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+</style>
+</head>
+<body data-base="../">
+<div class="shell">
+<header id="site-header"></header>
+<main class="stack" style="gap:22px">
+  <div class="glass pad-lg stack">
+    <span class="eyebrow group-resume">Resume</span>
+    <h1 style="font-size:clamp(30px,4vw,46px)">AI-Cliché Checker</h1>
+    <p class="lead">Recruiters now skim past "results-driven self-starters" who "leverage synergies". Paste your resume, cover letter or LinkedIn summary and see which phrases to cut or replace with something specific.</p>
+  </div>
+
+  <section class="glass pad stack" aria-label="Your text">
+    <div class="row between">
+      <h3>Your text</h3>
+      <div class="row">
+        <button class="btn sm" id="from-builder" type="button">Use my Resume Builder resume</button>
+        <button class="btn sm" id="sample" type="button">Try a sample</button>
+      </div>
+    </div>
+    <textarea id="txt" rows="12" aria-label="Text to check" placeholder="Paste a resume, cover letter, summary or bullet points"></textarea>
+    <div class="row"><button class="btn primary" id="run" type="button">Check wording</button><span class="small muted">Nothing leaves your browser.</span></div>
+  </section>
+
+  <section class="glass pad-lg stack" id="out" hidden aria-live="polite">
+    <div class="row between" style="align-items:flex-end">
+      <div>
+        <div class="small muted">Plain-language score</div>
+        <div class="score-big" id="score"></div>
+        <div id="verdict" style="font-weight:600"></div>
+      </div>
+      <div class="row" id="stats"></div>
+    </div>
+    <div class="bar"><span id="bar"></span></div>
+    <div class="legend"><span style="--c:#B42318">Cliché / AI-sounding</span><span style="--c:#A15C07">Weak verb</span><span style="--c:#1F5FA8">Passive voice</span></div>
+    <div class="panel hl" id="hl"></div>
+    <div class="cols-2" style="align-items:start">
+      <div class="panel stack"><h3>Swap these</h3><div id="fixes" class="stack"></div></div>
+      <div class="panel stack"><h3>Bullet points</h3><div id="bullets" class="stack"></div>
+        <p class="small muted">Strong openers: <span id="verbs"></span></p></div>
+    </div>
+    <div class="row">
+      <button class="btn sm" id="copy-report" type="button">Copy the list of fixes</button>
+      <a class="btn sm" href="resume-match.html">Match against a job</a>
+      <a class="btn sm" href="ats-test.html">Test ATS readability</a>
+    </div>
+  </section>
+
+  <section class="glass pad stack">
+    <h3>Why this matters</h3>
+    <p class="muted">Generic phrases don't say anything a hiring manager can check. Specific verbs and numbers do: "Cut month-end close from 6 days to 3" beats "Results-driven professional who leveraged cutting-edge tools". This checker only points things out — keep anything that's genuinely accurate for you.</p>
+  </section>
+</main>
+<footer id="site-footer"></footer>
+</div>
+<script type="module">
+import { renderChrome, store, toast, copy, esc, $ } from '../assets/js/core.js';
+import { check, strongVerbs } from '../assets/js/cliche.js';
+import { resumeToText } from '../assets/js/resume-model.js';
+renderChrome('ai-cliche');
+
+const SAMPLE = `Results-driven, highly motivated self-starter with a proven track record in today's fast-paced environment.
+
+Experience
+- Responsible for managing the monthly reporting process across teams
+- Leveraged cutting-edge tools to seamlessly streamline workflows
+- Helped onboard new clients and was involved in vendor negotiations
+- Cut invoice processing time from 5 days to 2 by automating approvals in Power Automate
+- The new dashboard was launched and was praised by leadership`;
+
+const pending = sessionStorage.getItem('lj.clicheText');
+if (pending) { $('#txt').value = pending; sessionStorage.removeItem('lj.clicheText'); }
+$('#verbs').textContent = strongVerbs().join(', ');
+$('#sample').addEventListener('click', () => { $('#txt').value = SAMPLE; run(); });
+$('#from-builder').addEventListener('click', () => {
+  const r = store.get('resume', null); if (!r) return toast('No builder resume yet');
+  $('#txt').value = resumeToText(r); run();
+});
+
+let last;
+function run() {
+  const t = $('#txt').value;
+  if (!t.trim()) return toast('Paste some text first');
+  last = check(t);
+  const col = last.score >= 80 ? '#2F7D4F' : last.score >= 60 ? '#A15C07' : '#B42318';
+  $('#score').innerHTML = last.score + '<span style="font-size:18px" class="muted">/100</span>';
+  $('#verdict').textContent = last.score >= 85 ? 'Clear and specific' : last.score >= 65 ? 'Mostly fine — a few generic spots' : last.score >= 40 ? 'Sounds generic in places' : 'Reads like a template';
+  $('#verdict').style.color = col; $('#bar').style.width = last.score + '%'; $('#bar').style.background = col;
+  const n = k => last.hits.filter(h => h.kind === k).length;
+  $('#stats').innerHTML = [
+    ['Clichés', n('cliche'), 'red'], ['Weak verbs', n('weak'), 'amber'], ['Passive', n('passive'), 'blue'],
+    ['Bullets with numbers', last.numberedShare == null ? '—' : last.numberedShare + '%', last.numberedShare >= 50 ? 'green' : 'amber'], ['Words', last.words, 'gray']
+  ].map(([l, v, c]) => `<span class="tag ${c}">${l}: <strong>${v}</strong></span>`).join('');
+
+  // highlight
+  let html = '', i = 0;
+  for (const h of last.hits) {
+    html += esc(t.slice(i, h.start)) + `<mark class="${h.kind}" title="${esc('Try: ' + h.fix)}">${esc(t.slice(h.start, h.end))}</mark>`;
+    i = h.end;
+  }
+  $('#hl').innerHTML = html + esc(t.slice(i));
+
+  // fixes, grouped by phrase
+  const g = new Map();
+  for (const h of last.hits) { const k = h.kind + '|' + h.text.toLowerCase(); const e = g.get(k) || { ...h, n: 0 }; e.n++; g.set(k, e); }
+  const tag = { cliche: 'red', weak: 'amber', passive: 'blue' };
+  $('#fixes').innerHTML = [...g.values()].map(h => `<div class="row" style="gap:8px;align-items:baseline"><span class="tag ${tag[h.kind]}">${esc(h.text)}${h.n > 1 ? ' ×' + h.n : ''}</span><span class="small">→ ${esc(h.fix)}</span></div>`).join('')
+    || '<span class="muted">No clichés or weak verbs found. 👌</span>';
+  $('#bullets').innerHTML = last.bullets
+    ? (last.bulletIssues.map(b => `<div class="small"><div>${esc(b.text.length > 110 ? b.text.slice(0, 110) + '…' : b.text)}</div><div>${b.issues.map(x => `<span class="chip warn">${esc(x)}</span>`).join(' ')}</div></div>`).join('') || '<span class="muted">All bullets look solid.</span>')
+    : '<span class="muted">No bullet points found. Start lines with "-" or "•" to have them checked.</span>';
+  if (last.lowerHasAI) $('#fixes').insertAdjacentHTML('afterbegin', '<div class="notice">Your text mentions "as an AI" or "language model" — a leftover from an AI tool. Remove it before sending.</div>');
+  $('#out').hidden = false; $('#out').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+$('#run').addEventListener('click', run);
+$('#copy-report').addEventListener('click', () => {
+  if (!last) return;
+  const lines = last.hits.map(h => `• "${h.text}" → ${h.fix}`).concat(last.bulletIssues.map(b => `• Bullet "${b.text.slice(0, 60)}…": ${b.issues.join(', ')}`));
+  copy(lines.join('\n') || 'No issues found.', 'Fixes copied');
+});
+if (pending) run();
+</script>
+</body>
+</html>

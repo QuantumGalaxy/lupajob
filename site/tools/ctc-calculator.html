@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CTC to In-hand Salary Calculator (FY 2026-27, new regime) | LupaJob</title>
+<meta name="description" content="Turn an Indian CTC offer into monthly in-hand salary. New tax regime FY 2026-27: ₹75,000 standard deduction, zero tax up to ₹12 lakh, PF, gratuity, variable pay and professional tax. Free, no sign-in.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/glass.css">
+<style>
+  .split { display: flex; height: 16px; border-radius: 8px; overflow: hidden; }
+  .split span { display: block; height: 100%; }
+  .key { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; }
+  .key i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body data-base="../">
+<div class="shell">
+<header id="site-header"></header>
+<main class="stack" style="gap:22px">
+  <div class="glass pad-lg stack">
+    <span class="eyebrow group-money">Money · India</span>
+    <h1 style="font-size:clamp(30px,4vw,46px)">CTC → In-hand Calculator</h1>
+    <p class="lead">CTC is not what reaches your bank. Enter an offer and see your real monthly in-hand pay under the new tax regime for FY 2026-27.</p>
+    <p class="small muted" id="not-in" hidden>This tool is for Indian salaries. For the US, Canada or Mexico, use <a href="job-compare.html">Job Compare</a>.</p>
+  </div>
+
+  <div class="cols-2" style="align-items:start">
+    <section class="glass pad stack" aria-label="Offer details">
+      <h3>The offer</h3>
+      <div class="field"><label for="ctc">Annual CTC</label><input id="ctc" value="12 LPA" placeholder="12 LPA or 12,00,000" inputmode="decimal">
+        <span class="small muted" id="ctc-read"></span></div>
+      <div class="field"><label for="basic">Basic pay: <strong id="basic-v"></strong> of CTC</label><input type="range" id="basic" min="25" max="60" step="1" value="40">
+        <span class="small muted">Usually 40–50%. Check your offer letter's salary breakup.</span></div>
+      <div class="fields">
+        <div class="field"><label for="pf">Provident Fund (PF)</label>
+          <select id="pf"><option value="full">12% of full basic</option><option value="capped">12% of ₹15,000 (₹1,800/month)</option><option value="none">No PF</option></select></div>
+        <div class="field"><label for="state">State (for professional tax)</label><select id="state"></select></div>
+        <div class="field"><label for="variable">Variable / bonus in CTC (₹/year)</label><input id="variable" value="0" inputmode="numeric"></div>
+        <div class="field"><label for="insurance">Insurance etc. in CTC (₹/year)</label><input id="insurance" value="0" inputmode="numeric"></div>
+        <div class="field"><label for="nps">Employer NPS (₹/year)</label><input id="nps" value="0" inputmode="numeric"></div>
+        <div class="field"><label for="current">Your current CTC (optional, for real hike %)</label><input id="current" placeholder="9 LPA"></div>
+      </div>
+      <label class="row small" style="font-weight:500"><input type="checkbox" id="grat" checked> Gratuity is included in the CTC (4.81% of basic)</label>
+    </section>
+
+    <section class="glass pad-lg stack" aria-live="polite" style="position:sticky;top:16px">
+      <div class="small muted">Estimated monthly in-hand</div>
+      <div class="score-big" id="month"></div>
+      <div class="small" id="sub"></div>
+      <div class="split" id="split" aria-hidden="true"></div>
+      <div class="key" id="key"></div>
+      <div id="hike" class="panel small" hidden></div>
+      <table>
+        <thead><tr><th>Breakdown</th><th class="num">Per year</th><th class="num">Per month</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="row"><button class="btn sm" id="copy" type="button">Copy breakdown</button><a class="btn sm" href="job-compare.html">Compare offers</a><a class="btn sm" href="follow-up.html?type=negotiate">Negotiation email</a></div>
+      <p class="small muted">New regime only (the default since FY 2023-24): slabs 0–4L nil, 4–8L 5%, 8–12L 10%, 12–16L 15%, 16–20L 20%, 20–24L 25%, above 24L 30%; ₹75,000 standard deduction; no tax up to ₹12L taxable income (rebate u/s 87A, with marginal relief); 4% cess; surcharge above ₹50L. Old-regime deductions (80C, HRA) are not included. An estimate, not tax advice — your payslip may differ slightly.</p>
+    </section>
+  </div>
+</main>
+<footer id="site-footer"></footer>
+</div>
+<script type="module">
+import { renderChrome, settings, store, copy, $, $$ } from '../assets/js/core.js';
+import { takeHome, parseCtc, PT_BY_STATE, inr, lakhs } from '../assets/js/ctc.js';
+renderChrome('ctc-calculator');
+
+const showNote = () => $('#not-in').hidden = settings.get().country === 'IN';
+showNote(); document.addEventListener('countrychange', showNote);
+$('#state').innerHTML = Object.entries(PT_BY_STATE).map(([s, v]) => `<option value="${s}">${s}${v ? '' : ' (no PT)'}</option>`).join('');
+const saved = store.get('ctcForm', null);
+if (saved) for (const [k, v] of Object.entries(saved)) { const el = $('#' + k); if (el) el.type === 'checkbox' ? el.checked = v : el.value = v; }
+else $('#state').value = 'Other / not sure';
+const pre = new URLSearchParams(location.search).get('ctc'); if (pre) $('#ctc').value = pre;
+
+const num = id => parseCtc($('#' + id).value) || 0;
+const amt = id => +String($('#' + id).value).replace(/[^\d.]/g, '') || 0;
+let last;
+function calc() {
+  const ctc = num('ctc');
+  $('#basic-v').textContent = $('#basic').value + '%';
+  $('#ctc-read').textContent = ctc ? 'Read as ' + lakhs(ctc) + ' per year (' + inr(ctc) + ')' : 'Enter a CTC like "12 LPA" or "12,00,000"';
+  store.set('ctcForm', Object.fromEntries(['ctc', 'basic', 'pf', 'state', 'variable', 'insurance', 'nps', 'current', 'grat'].map(k => [k, $('#' + k).type === 'checkbox' ? $('#' + k).checked : $('#' + k).value])));
+  if (!ctc) return;
+  const r = last = takeHome({ ctc, basicPct: +$('#basic').value, pf: $('#pf').value, gratuity: $('#grat').checked, variable: amt('variable'), insurance: amt('insurance'), employerNps: amt('nps'), pt: PT_BY_STATE[$('#state').value] ?? 2400 });
+  $('#month').textContent = inr(r.monthlyInHand);
+  $('#sub').innerHTML = `${Math.round(r.inHandShare * 100)}% of your CTC reaches your bank in a year` + (r.variable ? ` · plus about <strong>${inr(r.variableNet)}</strong> variable pay after tax, when paid` : '') + ` · effective tax rate ${(r.effectiveRate * 100).toFixed(1)}%`;
+  const parts = [
+    ['In-hand', r.monthlyInHand * 12 + Math.max(0, r.variableNet), '#2F7D4F'],
+    ['Income tax', r.tax.total, '#B42318'],
+    ['PF (yours + employer\'s — your savings)', r.employeePF + r.employerPF, '#1F5FA8'],
+    ['Gratuity (paid after 5 years)', r.gratuity, '#A15C07'],
+    ['Other (PT, insurance, NPS)', r.pt + r.insurance + r.employerNps, '#5B636D'],
+  ].filter(p => p[1] > 0);
+  const tot = parts.reduce((a, p) => a + p[1], 0) || 1;
+  $('#split').innerHTML = parts.map(([l, v, c]) => `<span title="${l}" style="width:${v / tot * 100}%;background:${c}"></span>`).join('');
+  $('#key').innerHTML = parts.map(([l, v, c]) => `<span><i style="background:${c}"></i>${l}: ${lakhs(v)}</span>`).join('');
+  const row = (l, y, strong) => `<tr${strong ? ' style="font-weight:700"' : ''}><td>${l}</td><td class="num">${inr(y)}</td><td class="num">${inr(y / 12)}</td></tr>`;
+  $('#rows').innerHTML = [
+    row('CTC', r.ctc), row('Basic', r.basic),
+    row('− Employer PF', r.employerPF), r.gratuity ? row('− Gratuity', r.gratuity) : '', r.insurance ? row('− Insurance in CTC', r.insurance) : '', r.employerNps ? row('− Employer NPS', r.employerNps) : '',
+    row('= Gross salary', r.gross, true), r.variable ? row('of which variable', r.variable) : '',
+    row('− Employee PF', r.employeePF), row('− Professional tax', r.pt), row('− Income tax (incl. cess)', r.tax.total),
+    row('= In-hand (fixed)', r.monthlyInHand * 12, true),
+    row('Taxable income (after ₹75,000 std. deduction)', r.taxable),
+  ].join('');
+  const cur = num('current');
+  if (cur && cur < ctc * 3) {
+    const c = takeHome({ ctc: cur, basicPct: +$('#basic').value, pf: $('#pf').value, gratuity: $('#grat').checked, pt: PT_BY_STATE[$('#state').value] ?? 2400 });
+    const hk = (ctc / cur - 1) * 100, hm = (r.monthlyInHand / c.monthlyInHand - 1) * 100;
+    $('#hike').hidden = false;
+    $('#hike').innerHTML = `CTC hike: <strong>${hk.toFixed(1)}%</strong> · Real monthly in-hand hike: <strong>${hm.toFixed(1)}%</strong> (${inr(c.monthlyInHand)} → ${inr(r.monthlyInHand)})<br><span class="muted">Assumes the same salary structure for both. ${hm < hk - 3 ? 'Tax eats part of the raise — negotiate on the in-hand number.' : ''}</span>`;
+  } else $('#hike').hidden = true;
+}
+$$('input,select').forEach(el => el.addEventListener('input', calc));
+calc();
+$('#copy').addEventListener('click', () => {
+  if (!last) return;
+  copy(`CTC ${lakhs(last.ctc)} → in-hand ${inr(last.monthlyInHand)}/month (new regime, FY 2026-27)\nGross ${inr(last.gross)} · Tax ${inr(last.tax.total)} · PF ${inr(last.employeePF)} · PT ${inr(last.pt)}\nvia LupaJob`, 'Breakdown copied');
+});
+</script>
+</body>
+</html>

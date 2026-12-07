@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reply Reader — what does this recruiter email mean? | LupaJob</title>
+<meta name="description" content="Paste an email from an employer or recruiter. See if it's a rejection, interview invite, offer, test or scam, pick out dates and pay, and update your job tracker in one click. Free, no sign-in.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/glass.css">
+</head>
+<body data-base="../">
+<div class="shell">
+<header id="site-header"></header>
+<main class="stack" style="gap:22px">
+  <div class="glass pad-lg stack">
+    <span class="eyebrow group-apps">Applications</span>
+    <h1 style="font-size:clamp(30px,4vw,46px)">Reply Reader</h1>
+    <p class="lead">Got an email back from an employer? Paste it here. We'll tell you what it is, what to do next, and update your tracker. It works with English and Spanish emails.</p>
+  </div>
+
+  <section class="glass pad stack" aria-label="Paste reply">
+    <div class="row between"><h3>The email</h3>
+      <div class="seg" role="group" aria-label="Try an example" id="ex">
+        <button type="button" data-x="int" aria-pressed="false">Interview</button><button type="button" data-x="rej" aria-pressed="false">Rejection</button><button type="button" data-x="scam" aria-pressed="false">Scam</button>
+      </div></div>
+    <textarea id="txt" rows="10" aria-label="Employer reply" placeholder="Paste the full email, including the sender line if you can"></textarea>
+    <div class="row">
+      <div class="field" style="min-width:260px;flex:1"><label for="pick">Which job is this about?</label><select id="pick"></select></div>
+      <button class="btn primary" id="run" type="button" style="align-self:flex-end">Read it</button>
+    </div>
+  </section>
+
+  <section class="glass pad-lg stack" id="out" hidden aria-live="polite">
+    <div class="row between" style="align-items:center">
+      <div class="row" style="align-items:center"><span class="tag" id="kind" style="font-size:16px;padding:6px 14px"></span><span class="small muted" id="also"></span></div>
+      <div class="row" id="actions"></div>
+    </div>
+    <div class="notice" id="scam-box" hidden></div>
+    <div class="cols-2" style="align-items:start">
+      <div class="panel stack"><h3>What to do next</h3><ol id="next" class="stack" style="margin:0;padding-left:20px"></ol></div>
+      <div class="panel stack"><h3>Details we found</h3><div id="details" class="stack small"></div></div>
+    </div>
+    <div class="panel stack" id="update" hidden>
+      <h3>Update your tracker</h3>
+      <div class="row" style="align-items:flex-end">
+        <div class="field"><label for="new-status">Move to</label><select id="new-status"></select></div>
+        <div class="field" id="when-wrap"><label for="when">Interview date & time</label><input type="datetime-local" id="when"></div>
+        <button class="btn primary sm" id="apply" type="button">Update tracker</button>
+      </div>
+    </div>
+  </section>
+</main>
+<footer id="site-footer"></footer>
+</div>
+<script type="module">
+import { renderChrome, settings, jobs, jobOptions, STATUSES, toast, esc, fmtDate, $, $$ } from '../assets/js/core.js';
+import { readReply } from '../assets/js/reply.js';
+import { formatRange } from '../assets/js/salary.js';
+renderChrome('reply-reader');
+
+const EX = {
+  int: `Hi Priya,\n\nThanks for applying to the Data Analyst role at Northwind. We'd like to schedule a 30-minute phone screen with our hiring manager.\n\nAre you available Tuesday, March 10 at 2:30 pm EST or Wednesday at 11am? You can also pick a time here: https://calendly.com/northwind/screen\n\nBest,\nDana — Talent team`,
+  rej: `Hi Priya,\n\nThank you for your interest in the Data Analyst position and for the time you invested in the process. Unfortunately, we have decided to move forward with other candidates whose experience more closely matches our current needs.\n\nWe wish you all the best in your search.`,
+  scam: `Congratulations! You are selected for the Remote Data Entry Clerk job, no interview needed. Pay is $45/hr. Please contact our HR manager on Telegram @hr_desk to receive the check for your home office equipment. Deposit it and send the balance to our vendor by Zelle.`,
+};
+$$('#ex button').forEach(b => b.addEventListener('click', () => { $('#txt').value = EX[b.dataset.x]; $$('#ex button').forEach(x => x.setAttribute('aria-pressed', x === b)); run(); }));
+$('#pick').innerHTML = jobOptions();
+$('#new-status').innerHTML = STATUSES.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+
+function guessJob(t) {
+  const low = t.toLowerCase();
+  return jobs.all().find(j => j.company && j.company.length > 2 && low.includes(j.company.toLowerCase()) && j.status !== 'closed');
+}
+
+let res;
+function run() {
+  const t = $('#txt').value.trim(); if (!t) return toast('Paste the email first');
+  res = readReply(t, { country: settings.get().country });
+  if (!$('#pick').value) { const g = guessJob(t); if (g) { $('#pick').value = g.id; toast('Matched to ' + g.company + ' in your tracker'); } }
+  $('#kind').textContent = res.label; $('#kind').className = 'tag ' + res.color;
+  $('#also').textContent = res.also.length ? 'Also mentions: ' + res.also.join(', ') : '';
+  $('#next').innerHTML = res.next.map(n => `<li>${esc(n)}</li>`).join('');
+  const det = [];
+  if (res.when.length) det.push(`<div><strong>Dates / times:</strong> ${res.when.map(esc).join(' · ')}</div>`);
+  if (res.deadline) det.push(`<div><strong>Deadline:</strong> ${esc(res.deadline)}</div>`);
+  if (res.salary) det.push(`<div><strong>Pay mentioned:</strong> ${esc(res.salary.text)} <span class="muted">(≈ ${esc(formatRange(res.salary, 'annual'))} a year)</span></div>`);
+  if (res.links.length) det.push(`<div><strong>Links:</strong> ${res.links.map(l => `<div style="word-break:break-all">${esc(l)}</div>`).join('')}<div class="muted">Hover before you click — check the link goes to the company's real site or a known tool (Zoom, Teams, Calendly).</div></div>`);
+  $('#details').innerHTML = det.join('') || '<span class="muted">No dates, pay or links found.</span>';
+  $('#scam-box').hidden = !res.scamFlags.length;
+  $('#scam-box').innerHTML = res.scamFlags.length ? `<strong>Warning signs (${res.scam}/99):</strong><ul style="margin:6px 0 0;padding-left:20px">${res.scamFlags.map(f => `<li>${esc(f.title)}</li>`).join('')}</ul>` : '';
+  const acts = [];
+  if (res.followType) acts.push(`<a class="btn primary sm" href="follow-up.html?type=${res.followType}${$('#pick').value ? '&job=' + $('#pick').value : ''}">${res.kind === 'offer' ? 'Write a negotiation email' : res.kind === 'interview' ? 'Prepare a thank-you note' : 'Plan a follow-up'}</a>`);
+  if (res.kind === 'offer') acts.push(`<a class="btn sm" href="job-compare.html${$('#pick').value ? '?ids=' + $('#pick').value : ''}">Compare offers</a>`);
+  if (res.kind === 'scam') acts.push(`<a class="btn sm" href="ghost-check.html">Full scam check</a>`);
+  $('#actions').innerHTML = acts.join('');
+  $('#update').hidden = !res.status && res.kind !== 'scam';
+  if (res.status) $('#new-status').value = res.status; else if (res.kind === 'scam') $('#new-status').value = 'closed';
+  $('#when-wrap').hidden = res.kind !== 'interview';
+  $('#out').hidden = false; $('#out').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+$('#run').addEventListener('click', run);
+$('#apply').addEventListener('click', () => {
+  const id = $('#pick').value; if (!id) return toast('Choose the job first (or add it in the tracker)');
+  const j = jobs.get(id), st = $('#new-status').value;
+  const patch = { status: st, notes: ((j.notes || '') + `\n${fmtDate(new Date().toISOString())}: ${res.label}${res.when.length ? ' — ' + res.when[0] : ''}`).trim() };
+  if (st === 'closed') patch.closedReason = res.kind === 'scam' ? 'Scam' : 'Rejected';
+  if ($('#when').value) patch.interviewAt = new Date($('#when').value).toISOString();
+  if (res.salary && !j.salaryText) patch.salaryText = res.salary.text;
+  jobs.update(id, patch); toast('Tracker updated → ' + STATUSES.find(s => s.id === st).name);
+});
+</script>
+</body>
+</html>

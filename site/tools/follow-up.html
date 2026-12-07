@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Follow-up Email Kit for job seekers — free templates | LupaJob</title>
+<meta name="description" content="Ready-to-send emails for every stage: following up after applying, thank-you notes after interviews, nudges after silence, negotiating, accepting and declining offers. Free, no sign-in.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/glass.css">
+<style>
+  .types { display: grid; gap: 6px; }
+  .types button { text-align: left; border: 1px solid var(--edge-soft, rgba(255,255,255,.5)); background: var(--glass); border-radius: 12px; padding: 10px 12px; cursor: pointer; font: inherit; color: var(--ink); }
+  .types button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  .types button[aria-pressed="true"] .muted { color: rgba(255,255,255,.75); }
+</style>
+</head>
+<body data-base="../">
+<div class="shell">
+<header id="site-header"></header>
+<main class="stack" style="gap:22px">
+  <div class="glass pad-lg stack">
+    <span class="eyebrow group-apps">Applications</span>
+    <h1 style="font-size:clamp(30px,4vw,46px)">Follow-up Kit</h1>
+    <p class="lead">The right email for every stage — short, polite, and ready to send from your own inbox. Replies come straight to you.</p>
+  </div>
+
+  <div class="cols-2" style="align-items:start;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)">
+    <section class="glass pad stack" aria-label="Choose email">
+      <div class="field"><label for="pick">Job from your tracker</label><select id="pick"></select></div>
+      <div class="types" id="types" role="group" aria-label="Email type"></div>
+    </section>
+
+    <section class="glass pad stack" aria-label="Email">
+      <p class="small muted" id="when"></p>
+      <div class="fields">
+        <div class="field"><label for="role">Job title</label><input id="role" data-k="role"></div>
+        <div class="field"><label for="company">Company</label><input id="company" data-k="company"></div>
+        <div class="field" data-for="nudge nudge2 negotiate accept decline withdraw"><label for="contact">Recruiter / contact name</label><input id="contact" data-k="contact"></div>
+        <div class="field" data-for="thanks silence"><label for="interviewer">Interviewer name</label><input id="interviewer" data-k="interviewer"></div>
+        <div class="field" data-for="nudge"><label for="appliedOn">Applied on</label><input id="appliedOn" data-k="appliedOn" placeholder="March 3"></div>
+        <div class="field" data-for="thanks silence"><label for="interviewOn">Interview date</label><input id="interviewOn" data-k="interviewOn" placeholder="Tuesday"></div>
+        <div class="field" data-for="thanks"><label for="topic">One thing you talked about</label><input id="topic" data-k="topic" placeholder="the plan to move reporting to the cloud"></div>
+        <div class="field" data-for="negotiate accept"><label for="offer">Offer</label><input id="offer" data-k="offer" placeholder="$82,000 / ₹18 LPA"></div>
+        <div class="field" data-for="negotiate"><label for="counter">What you're asking for</label><input id="counter" data-k="counter" placeholder="$90,000"></div>
+        <div class="field" data-for="accept"><label for="start">Start date</label><input id="start" data-k="start"></div>
+        <div class="field" data-for="decline withdraw"><label for="reason">Reason (optional)</label><input id="reason" data-k="reason" placeholder="I have accepted another offer"></div>
+        <div class="field"><label for="name">Your name</label><input id="name" data-k="name"></div>
+        <div class="field"><label for="to">Send to (email)</label><input id="to" data-k="to" type="email"></div>
+      </div>
+      <div class="field"><label for="subject">Subject</label><input id="subject"></div>
+      <div class="field"><label for="body">Message</label><textarea id="body" rows="12" style="line-height:1.6"></textarea></div>
+      <div class="row">
+        <button class="btn primary sm" id="copy" type="button">Copy message</button>
+        <a class="btn sm" id="mail" href="#">Open in my email</a>
+        <button class="btn sm" id="sent" type="button">I sent it — update tracker</button>
+      </div>
+      <p class="small muted" id="neg-tip" hidden>Check what the role pays first: <a href="job-compare.html">Job Compare</a> shows typical ranges, and in India the <a href="ctc-calculator.html">CTC calculator</a> shows your real monthly in-hand pay.</p>
+    </section>
+  </div>
+</main>
+<footer id="site-footer"></footer>
+</div>
+<script type="module">
+import { renderChrome, store, jobs, jobOptions, qs, toast, copy, mailto, fmtDate, $, $$ } from '../assets/js/core.js';
+import { followUp, FOLLOW_TYPES } from '../assets/js/letters.js';
+renderChrome('follow-up');
+
+let type = FOLLOW_TYPES[qs('type')] ? qs('type') : 'nudge';
+const d = { name: store.get('resume', {})?.name || store.get('fuName', '') };
+$('#pick').innerHTML = jobOptions();
+function loadJob(j) {
+  if (!j) return;
+  Object.assign(d, { role: j.title || '', company: j.company || '', to: j.contactEmail || '', appliedOn: j.appliedAt ? fmtDate(j.appliedAt) : '', interviewOn: j.interviewAt ? fmtDate(j.interviewAt) : '', offer: j.status === 'offer' ? (j.salaryText || '') : '' });
+}
+const jid = qs('job'); if (jid && jobs.get(jid)) { $('#pick').value = jid; loadJob(jobs.get(jid)); }
+
+$('#types').innerHTML = Object.entries(FOLLOW_TYPES).map(([k, t]) => `<button type="button" data-t="${k}" aria-pressed="${k === type}"><strong>${t.name}</strong><br><span class="small muted">${t.when}</span></button>`).join('');
+$$('#types button').forEach(b => b.addEventListener('click', () => { type = b.dataset.t; render(); }));
+
+function fill() { $$('[data-k]').forEach(i => { i.value = d[i.dataset.k] || ''; }); }
+function render() {
+  $$('#types button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === type));
+  $$('[data-for]').forEach(f => f.hidden = !f.dataset.for.split(' ').includes(type));
+  $('#when').textContent = 'When to send: ' + FOLLOW_TYPES[type].when;
+  $('#neg-tip').hidden = type !== 'negotiate';
+  const m = followUp(type, d);
+  $('#subject').value = m.subject; $('#body').value = m.body; link();
+}
+function link() { $('#mail').href = mailto(d.to, $('#subject').value, $('#body').value); }
+fill(); render();
+$$('[data-k]').forEach(i => i.addEventListener('input', () => { d[i.dataset.k] = i.value; if (i.dataset.k === 'name') store.set('fuName', i.value); render(); }));
+$('#subject').addEventListener('input', link); $('#body').addEventListener('input', link);
+$('#pick').addEventListener('change', e => { loadJob(jobs.get(e.target.value)); fill(); render(); });
+$('#copy').addEventListener('click', () => copy(`Subject: ${$('#subject').value}\n\n${$('#body').value}`, 'Email copied'));
+$('#sent').addEventListener('click', () => {
+  const id = $('#pick').value; if (!id) return toast('Choose the job from your tracker first');
+  const j = jobs.get(id), now = new Date().toISOString();
+  const patch = { notes: ((j.notes || '') + `\n${fmtDate(now)}: sent "${FOLLOW_TYPES[type].name}"`).trim() };
+  if (['nudge', 'nudge2', 'silence'].includes(type)) patch.followUps = [...(j.followUps || []), now];
+  if (type === 'decline' || type === 'withdraw') Object.assign(patch, { status: 'closed', closedReason: type === 'decline' ? 'Declined offer' : 'Withdrew' });
+  if (type === 'accept') patch.notes += ' 🎉';
+  jobs.update(id, patch); toast('Tracker updated');
+});
+</script>
+</body>
+</html>

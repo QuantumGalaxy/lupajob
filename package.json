@@ -1,0 +1,12 @@
+{
+  "name": "lupajob",
+  "private": true,
+  "type": "module",
+  "description": "Free tools for job seekers. Static site + daily job collector.",
+  "scripts": {
+    "collect": "node collector/run.mjs",
+    "collect:sample": "node collector/run.mjs --fixtures",
+    "serve": "python3 -m http.server 8000 -d site"
+  },
+  "engines": { "node": ">=20" }
+}

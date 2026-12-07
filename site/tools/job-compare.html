@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job Compare — compare jobs and offers side by side | LupaJob</title>
+<meta name="description" content="Compare jobs and offers from any website side by side: pay normalised to yearly, monthly and hourly, India in-hand pay, resume fit, commute, remote and scam risk. Spots the same job posted on several sites. Free, no sign-in.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/glass.css">
+<style>
+  .cmp { width: 100%; border-collapse: separate; border-spacing: 0; }
+  .cmp th, .cmp td { padding: 10px 12px; vertical-align: top; border-top: 1px solid rgba(255,255,255,.55); text-align: left; }
+  .cmp th[scope="row"] { font-weight: 600; color: var(--muted); font-size: 13px; width: 150px; }
+  .cmp td.best { background: rgba(47,125,79,.10); }
+  .cmp input, .cmp select { min-height: 34px; padding: 4px 8px; font-size: 14px; }
+  .mini { height: 6px; border-radius: 3px; background: rgba(21,24,28,.10); overflow: hidden; margin-top: 4px; }
+  .mini span { display: block; height: 100%; background: #0F6E6A; }
+  .wt { display: grid; grid-template-columns: 110px 1fr 24px; gap: 10px; align-items: center; }
+  .scroll { overflow-x: auto; }
+</style>
+</head>
+<body data-base="../">
+<div class="shell">
+<header id="site-header"></header>
+<main class="stack" style="gap:22px">
+  <div class="glass pad-lg stack">
+    <span class="eyebrow group-money">Money</span>
+    <h1 style="font-size:clamp(30px,4vw,46px)">Job Compare</h1>
+    <p class="lead">Put up to four jobs or offers side by side — from any website. Pay is converted to the same basis, and you decide what matters most.</p>
+  </div>
+
+  <section class="glass pad stack" aria-label="Choose jobs">
+    <div class="row" style="align-items:flex-end">
+      <div class="field" style="flex:1;min-width:240px"><label for="pick">Add from your tracker</label><select id="pick"></select></div>
+      <button class="btn sm" id="add-pick" type="button">Add</button>
+      <button class="btn sm" id="add-manual" type="button">+ Add a job by hand</button>
+    </div>
+    <form id="manual" class="stack" hidden>
+      <div class="fields">
+        <div class="field"><label for="m-title">Job title</label><input id="m-title" required></div>
+        <div class="field"><label for="m-company">Company</label><input id="m-company" required></div>
+        <div class="field"><label for="m-salary">Pay (as written)</label><input id="m-salary" placeholder="$85k–95k · 18 LPA · MX$35,000 mensuales"></div>
+        <div class="field"><label for="m-source">Website</label><input id="m-source" placeholder="LinkedIn, Naukri, company site…"></div>
+        <div class="field"><label for="m-work">Work type</label><select id="m-work"><option value="">—</option><option>On-site</option><option>Hybrid</option><option>Remote</option></select></div>
+        <div class="field"><label for="m-loc">Location</label><input id="m-loc"></div>
+      </div>
+      <div class="row"><button class="btn primary sm" type="submit">Add to compare</button><span class="small muted">It's also saved to your tracker so you don't lose it.</span></div>
+    </form>
+  </section>
+
+  <div class="cols-2" style="align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,2.2fr)">
+    <section class="glass pad stack" aria-label="What matters to you">
+      <h3>What matters to you?</h3>
+      <div id="weights" class="stack"></div>
+      <p class="small muted">0 = ignore, 5 = very important. Missing data is skipped, not counted as zero.</p>
+    </section>
+    <section class="glass pad stack" aria-label="Comparison" aria-live="polite">
+      <div class="notice small" id="cur-note" hidden></div>
+      <div class="scroll"><table class="cmp" id="cmp"></table></div>
+      <p class="muted" id="empty">Add two or more jobs to compare. Tip: in the <a href="tracker.html">Tracker</a>, tick "Compare" on up to four cards.</p>
+    </section>
+  </div>
+
+  <section class="glass pad stack" id="dups-wrap" hidden>
+    <h3>Same job, different websites</h3>
+    <p class="small muted">These look like one opening posted in several places. Apply once — ideally on the company's own site — and keep the earliest date.</p>
+    <div id="dups" class="stack"></div>
+  </section>
+
+  <section class="glass pad stack" aria-label="Pay converter">
+    <h3>Pay converter</h3>
+    <div class="row" style="align-items:flex-end">
+      <div class="field"><label for="cv-amt">Amount</label><input id="cv-amt" value="25" inputmode="decimal" style="width:140px"></div>
+      <div class="field"><label for="cv-from">Per</label><select id="cv-from"><option value="hour">hour</option><option value="week">week</option><option value="month">month</option><option value="year">year</option></select></div>
+      <div class="field"><label for="cv-hrs">Hours a week</label><input id="cv-hrs" value="40" inputmode="numeric" style="width:90px"></div>
+      <div class="field"><label for="cv-wks">Paid weeks a year</label><input id="cv-wks" value="52" inputmode="numeric" style="width:90px"></div>
+    </div>
+    <div class="row" id="cv-out"></div>
+  </section>
+</main>
+<footer id="site-footer"></footer>
+</div>
+<script type="module">
+import { renderChrome, settings, store, jobs, jobOptions, qs, toast, esc, fmtDate, $, $$ } from '../assets/js/core.js';
+import { parseSalary, formatMoney, formatRange } from '../assets/js/salary.js';
+import { scoreJobs, findDuplicates, convertPay, DIMENSIONS } from '../assets/js/compare.js';
+import { takeHome, inr } from '../assets/js/ctc.js';
+renderChrome('job-compare');
+
+let ids = (qs('ids') || '').split(',').filter(id => jobs.get(id));
+if (!ids.length) ids = store.get('compareIds', []).filter(id => jobs.get(id));
+let W = Object.assign({ pay: 4, fit: 3, commute: 2, remote: 2, safety: 4 }, store.get('compareWeights', {}));
+
+$('#pick').innerHTML = jobOptions();
+$('#weights').innerHTML = Object.entries(DIMENSIONS).map(([k, d]) => `<label class="wt" title="${esc(d.desc)}"><span>${d.name}</span><input type="range" min="0" max="5" step="1" data-w="${k}" value="${W[k]}"><strong data-wv="${k}">${W[k]}</strong></label>`).join('');
+$$('[data-w]').forEach(r => r.addEventListener('input', () => { W[r.dataset.w] = +r.value; $(`[data-wv="${r.dataset.w}"]`).textContent = r.value; store.set('compareWeights', W); render(); }));
+
+function add(id) {
+  if (!id) return toast('Choose a job');
+  if (ids.includes(id)) return toast('Already in the comparison');
+  if (ids.length >= 4) return toast('Compare up to 4 at a time — remove one first');
+  ids.push(id); render();
+}
+$('#add-pick').addEventListener('click', () => add($('#pick').value));
+$('#add-manual').addEventListener('click', () => { $('#manual').hidden = !$('#manual').hidden; if (!$('#manual').hidden) $('#m-title').focus(); });
+$('#manual').addEventListener('submit', e => {
+  e.preventDefault();
+  const j = jobs.add({ title: $('#m-title').value.trim(), company: $('#m-company').value.trim(), salaryText: $('#m-salary').value.trim(), source: $('#m-source').value.trim(), workType: $('#m-work').value, location: $('#m-loc').value.trim() });
+  e.target.reset(); $('#manual').hidden = true; $('#pick').innerHTML = jobOptions(); add(j.id);
+});
+
+function render() {
+  store.set('compareIds', ids);
+  history.replaceState(null, '', ids.length ? '?ids=' + ids.join(',') : location.pathname);
+  const country = settings.get().country;
+  const list = ids.map(id => jobs.get(id)).filter(Boolean).map(j => ({ ...j, salary: parseSalary(j.salaryText || j.description || '', country) }));
+  $('#empty').hidden = list.length >= 2;
+  const curs = new Set(list.filter(j => j.salary).map(j => j.salary.currency));
+  $('#cur-note').hidden = curs.size <= 1;
+  $('#cur-note').textContent = curs.size > 1 ? `These jobs pay in different currencies (${[...curs].join(', ')}), so pay isn't scored against each other. Compare the numbers yourself, or look at cost of living.` : '';
+  const scored = scoreJobs(list.map(j => curs.size > 1 ? { ...j, salary: null } : j), W);
+  const best = list.length >= 2 ? scored.bestId : null;
+  if (!list.length) { $('#cmp').innerHTML = ''; return dups(); }
+  const cell = (j, html) => `<td class="${j.id === best ? 'best' : ''}">${html}</td>`;
+  const row = (label, fn) => `<tr><th scope="row">${label}</th>${list.map(j => cell(j, fn(j))).join('')}</tr>`;
+  const anyINR = list.some(j => j.salary?.currency === 'INR');
+  const anyHourly = list.some(j => j.salary && j.salary.currency !== 'INR');
+  const sc = id => scored.rows.find(r => r.id === id);
+  const bar = v => v == null ? '<span class="muted small">no data</span>' : `${v}<div class="mini"><span style="width:${v}%"></span></div>`;
+  $('#cmp').innerHTML = `
+    <thead><tr><th scope="row"></th>${list.map(j => cell(j, `<strong>${esc(j.title || 'Untitled')}</strong><div class="small muted">${esc(j.company || '')}</div>
+      <div class="row small" style="gap:6px;margin-top:6px"><button class="btn sm" data-rm="${j.id}" type="button" aria-label="Remove ${esc(j.title)}">Remove</button>${j.url ? `<a class="btn sm" href="${esc(j.url)}" target="_blank" rel="noopener">Open</a>` : ''}</div>`)).join('')}</tr></thead>
+    <tbody>
+    ${row('Website', j => esc(j.source || '—'))}
+    ${row('Location', j => esc(j.location || '—'))}
+    ${row('Pay (as listed)', j => j.salary ? esc(j.salary.text) : `<input data-f="salaryText" data-id="${j.id}" placeholder="add pay" aria-label="Pay for ${esc(j.title)}">`)}
+    ${row('Per year', j => j.salary ? formatRange(j.salary, 'annual') : '—')}
+    ${row('Per month', j => j.salary ? formatRange(j.salary, 'monthly') : '—')}
+    ${anyHourly ? row('Per hour (40h)', j => j.salary && j.salary.currency !== 'INR' ? formatMoney(j.salary.annualMid / 2080, j.salary.currency, false) : '—') : ''}
+    ${anyINR ? row('India in-hand / month', j => j.salary?.currency === 'INR' ? `${inr(takeHome({ ctc: j.salary.annualMid }).monthlyInHand)}<div class="small muted"><a href="ctc-calculator.html?ctc=${Math.round(j.salary.annualMid)}">details</a></div>` : '—') : ''}
+    ${row('Work type', j => `<select data-f="workType" data-id="${j.id}" aria-label="Work type">${['', 'On-site', 'Hybrid', 'Remote'].map(o => `<option ${o === (j.workType || '') ? 'selected' : ''} value="${o}">${o || '—'}</option>`).join('')}</select>`)}
+    ${row('Commute (min, one way)', j => (j.workType || '').toLowerCase() === 'remote' ? 'None' : `<input data-f="commuteMin" data-id="${j.id}" value="${esc(j.commuteMin ?? '')}" inputmode="numeric" style="width:80px" aria-label="Commute minutes">`)}
+    ${row('Resume match', j => j.matchScore != null ? j.matchScore + '%' : `<a class="small" href="resume-match.html?job=${j.id}">check</a>`)}
+    ${row('Ghost / scam risk', j => j.ghostScore != null ? Math.max(j.ghostScore, j.scamScore || 0) + '/99' : `<a class="small" href="ghost-check.html">check</a>`)}
+    ${row('Added', j => fmtDate(j.postedAt || j.createdAt) || '—')}
+    ${Object.entries(DIMENSIONS).filter(([k]) => W[k] > 0).map(([k, d]) => row(d.name + ' score', j => bar(sc(j.id).parts[k]))).join('')}
+    ${row('<span style="color:var(--ink)">Overall</span>', j => { const r = sc(j.id); return r.total == null ? '<span class="muted">not enough data</span>' : `<strong style="font-size:22px">${r.total}</strong>${j.id === best ? ' <span class="tag green">Best fit for you</span>' : ''}`; })}
+    </tbody>`;
+  $$('[data-rm]').forEach(b => b.addEventListener('click', () => { ids = ids.filter(i => i !== b.dataset.rm); render(); }));
+  $$('[data-f]').forEach(el => el.addEventListener('change', () => { jobs.update(el.dataset.id, { [el.dataset.f]: el.value }); render(); }));
+  dups();
+}
+function dups() {
+  const g = findDuplicates(jobs.all());
+  $('#dups-wrap').hidden = !g.length;
+  $('#dups').innerHTML = g.map(x => `<div class="panel small stack" style="gap:6px">
+    <strong>${esc(x.jobs[0].title)} · ${esc(x.jobs[0].company)}</strong>
+    <div>Found on: ${x.sources.map(s => `<span class="chip">${esc(s)}</span>`).join(' ')}</div>
+    ${x.earliest ? `<div>Earliest: ${esc(x.earliest.source || 'unknown site')} (${fmtDate(x.earliest.postedAt || x.earliest.createdAt)})</div>` : ''}
+    ${x.payDiffers ? `<div><span class="tag amber">Pay differs between sites</span> Highest listed on ${esc(x.best?.source || '—')}: ${esc(x.best?.salaryText || '')}</div>` : ''}
+    ${x.direct ? `<div>Company site listing: ${esc(x.direct.source || x.direct.url)}</div>` : ''}
+    <div><button class="btn sm" type="button" data-cmp="${x.jobs.slice(0, 4).map(j => j.id).join(',')}">Compare these</button></div></div>`).join('');
+  $$('[data-cmp]').forEach(b => b.addEventListener('click', () => { ids = b.dataset.cmp.split(','); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }));
+}
+render();
+
+function conv() {
+  const c = settings.get().country, cur = { US: 'USD', CA: 'CAD', IN: 'INR', MX: 'MXN' }[c];
+  const r = convertPay($('#cv-amt').value.replace(/[^\d.]/g, ''), $('#cv-from').value, +$('#cv-hrs').value || 40, +$('#cv-wks').value || 52);
+  $('#cv-out').innerHTML = [['Hourly', r.hourly], ['Weekly', r.weekly], ['Monthly', r.monthly], ['Yearly', r.yearly]].map(([l, v]) => `<span class="tag gray">${l}: <strong>${formatMoney(v, cur, false)}</strong></span>`).join('');
+}
+$$('#cv-amt,#cv-from,#cv-hrs,#cv-wks').forEach(el => el.addEventListener('input', conv)); conv();
+document.addEventListener('countrychange', () => { conv(); render(); });
+</script>
+</body>
+</html>

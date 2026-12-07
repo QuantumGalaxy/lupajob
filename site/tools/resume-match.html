@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resume to Job Match — free keyword checker | LupaJob</title>
+<meta name="description" content="Compare your resume with any job description. See your match score, missing skills and keywords, and exactly where to add them. Free, no sign-in, runs in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/glass.css">
+</head>
+<body data-base="../">
+<div class="shell">
+<header id="site-header"></header>
+<main class="stack" style="gap:22px">
+  <div class="glass pad-lg stack">
+    <span class="eyebrow group-resume">Resume</span>
+    <h1 style="font-size:clamp(30px,4vw,46px)">Resume ↔ Job Match</h1>
+    <p class="lead">See how well your resume fits a specific job, which skills and phrases are missing, and where to add them — only if they're true for you.</p>
+  </div>
+
+  <div class="cols-2" style="align-items:start">
+    <section class="glass pad stack" aria-label="Your resume">
+      <div class="row between"><h3>Your resume</h3><button class="btn sm" id="from-builder" type="button">Use my Resume Builder resume</button></div>
+      <div class="dropzone" id="drop" tabindex="0" role="button" aria-label="Upload resume file">
+        <strong>Drop your resume here</strong> or click to choose<br><span class="small muted">PDF, Word (.docx) or .txt — read in your browser, never uploaded</span>
+      </div>
+      <input type="file" id="file" accept=".pdf,.docx,.txt,.md" hidden>
+      <textarea id="resume" rows="12" aria-label="Resume text" placeholder="…or paste your resume text here"></textarea>
+      <label class="row small" style="font-weight:500"><input type="checkbox" id="remember"> Remember my resume on this device</label>
+    </section>
+
+    <section class="glass pad stack" aria-label="Job description">
+      <h3>The job</h3>
+      <div class="field"><label for="pick">Load from your tracker</label><select id="pick"></select></div>
+      <textarea id="jd" rows="14" aria-label="Job description" placeholder="Paste the full job description"></textarea>
+      <button class="btn primary" id="run" type="button">Check my match</button>
+    </section>
+  </div>
+
+  <section class="glass pad-lg stack" id="out" hidden aria-live="polite">
+    <div class="row between" style="align-items:flex-end">
+      <div class="stack" style="gap:2px"><span class="small muted" style="font-weight:600">Match score</span><span id="verdict" style="font-size:22px;font-weight:700"></span></div>
+      <span class="score-big" id="score"></span>
+    </div>
+    <div class="row small" id="fit-parts" style="gap:8px">
+    </div>
+    <div class="bar"><span id="bar"></span></div>
+    <div class="cols-2">
+      <div class="panel stack"><h3>Missing from your resume</h3><div class="row" id="missing"></div></div>
+      <div class="panel stack"><h3>Already on your resume</h3><div class="row" id="present"></div></div>
+    </div>
+    <div class="panel stack"><h3>What to do next</h3><ul id="tips" class="stack" style="margin:0;padding-left:20px"></ul></div>
+    <div class="row">
+      <select id="save-pick" style="width:auto;min-width:240px" aria-label="Save score to a tracker job"></select>
+      <button class="btn sm" id="save" type="button">Save score to this job</button>
+      <a class="btn primary sm" href="cover-letter.html" id="to-cover">Write a cover letter with these keywords</a>
+      <a class="btn sm" href="ai-cliche.html">Check my wording</a>
+    </div>
+  </section>
+</main>
+<footer id="site-footer"></footer>
+</div>
+<script type="module">
+import { renderChrome, jobs, jobOptions, store, readFileText, setupDropzone, toast, esc, qs, $ } from '../assets/js/core.js';
+import { match, extractKeywords } from '../assets/js/keywords.js';
+import { resumeProfile, fitScore } from '../assets/js/fit.js';
+import { resumeToText } from '../assets/js/resume-model.js';
+renderChrome('resume-match');
+
+$('#pick').innerHTML = jobOptions(); $('#save-pick').innerHTML = jobOptions();
+const saved = store.get('resumeText', ''); if (saved) { $('#resume').value = saved; $('#remember').checked = true; }
+const jd0 = sessionStorage.getItem('lj.jd'); if (jd0) $('#jd').value = jd0;
+const jobId = qs('job'); if (jobId && jobs.get(jobId)) { $('#pick').value = jobId; $('#save-pick').value = jobId; $('#jd').value = jobs.get(jobId).description || ''; }
+
+setupDropzone($('#drop'), $('#file'), async f => {
+  $('#drop').innerHTML = 'Reading <strong>' + esc(f.name) + '</strong>…';
+  try { $('#resume').value = (await readFileText(f)).trim(); $('#drop').innerHTML = '✓ Loaded <strong>' + esc(f.name) + '</strong> — click to replace'; persist(); }
+  catch (e) { $('#drop').innerHTML = 'Could not read that file. Try pasting the text instead.'; console.error(e); }
+});
+function persist() { if ($('#remember').checked) store.set('resumeText', $('#resume').value); }
+$('#remember').addEventListener('change', () => $('#remember').checked ? persist() : store.remove('resumeText'));
+$('#resume').addEventListener('change', persist);
+$('#from-builder').addEventListener('click', () => {
+  const r = store.get('resume', null); if (!r) return toast('No builder resume yet — create one in Resume Builder');
+  $('#resume').value = resumeToText(r); persist(); toast('Loaded your builder resume');
+});
+$('#pick').addEventListener('change', e => { const j = jobs.get(e.target.value); if (j) { $('#jd').value = j.description || ''; $('#save-pick').value = j.id; if (!j.description) toast('This job has no description saved — paste it here'); } });
+
+let last;
+$('#run').addEventListener('click', () => {
+  const r = $('#resume').value.trim(), d = $('#jd').value.trim();
+  if (!r) return toast('Add your resume first'); if (!d) return toast('Paste the job description');
+  last = match(r, d);
+  const col = last.score >= 70 ? '#2F7D4F' : last.score >= 50 ? '#A15C07' : '#B42318';
+  $('#score').innerHTML = last.score + '<span style="font-size:18px" class="muted">%</span>';
+  $('#verdict').textContent = last.score >= 75 ? 'Strong match' : last.score >= 55 ? 'Good, with gaps' : last.score >= 35 ? 'Partial match' : 'Weak match';
+  $('#verdict').style.color = col; $('#bar').style.width = last.score + '%'; $('#bar').style.background = col;
+  const kw = extractKeywords(d), f = fitScore(resumeProfile(r), { sk: kw.skills.map(s => s.term), y: kw.yearsRequired, t: d.split('\n').find(l => l.trim()) || '' });
+  $('#fit-parts').innerHTML = f.score == null ? '' : `<span class="tag ${f.band.color}">${f.band.label} · ${f.score}%</span>` +
+    [['Skills', f.parts.skills], ['Experience', f.parts.experience], ['Role', f.parts.role]].filter(([, v]) => v != null).map(([l, v]) => `<span class="tag gray">${l} ${v}%</span>`).join('') +
+    '<span class="muted">Overall fit weighs skills 50%, experience 25%, role 25%.</span>';
+  const chip = (x, cls) => `<span class="chip ${cls}">${esc(x.term)}${x.count > 1 ? ` <span class="muted">×${x.count}</span>` : ''}</span>`;
+  $('#missing').innerHTML = last.missing.map(x => chip(x, 'bad')).join('') + last.phrasesMissing.map(x => chip(x, 'warn')).join('') || '<span class="muted">Nothing important missing.</span>';
+  $('#present').innerHTML = last.present.map(x => chip(x, 'good')).join('') + last.phrasesPresent.map(x => chip(x, 'good')).join('') || '<span class="muted">No overlap found yet.</span>';
+  $('#tips').innerHTML = last.tips.map(t => `<li>${esc(t)}</li>`).join('') || '<li>Looks good.</li>';
+  $('#out').hidden = false; $('#out').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  store.set('lastMatch', { at: new Date().toISOString(), score: last.score, present: last.present.map(x => x.term), missing: last.missing.map(x => x.term), jd: d.slice(0, 4000), jobId: $('#save-pick').value || null });
+  persist();
+});
+$('#save').addEventListener('click', () => {
+  const id = $('#save-pick').value; if (!id) return toast('Choose a job from your tracker');
+  jobs.update(id, { matchScore: last.score, description: jobs.get(id).description || $('#jd').value.trim() }); toast('Match score saved to your tracker');
+});
+</script>
+</body>
+</html>

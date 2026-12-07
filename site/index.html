@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LupaJob — free job-search tools. Is that job even real?</title>
+<meta name="description" content="Free job-search tools with no sign-in: ghost and scam job checker, resume match, ATS test, application tracker, follow-up emails and job comparison. Your data stays in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/glass.css">
+</head>
+<body data-base="">
+<div class="shell">
+  <header id="site-header"></header>
+
+  <main class="stack" style="gap:64px">
+    <section class="cols-2" style="align-items:center">
+      <div class="glass pad-lg stack" style="gap:20px">
+        <span class="eyebrow">86% of job seekers have met a ghost job</span>
+        <h1>Is that job<br>even real?</h1>
+        <p class="lead">Paste any job post or recruiter message. See ghost and scam signals in seconds, then match your resume, track it and follow up.</p>
+        <div class="row small" style="font-weight:500">
+          <span class="chip">Free forever</span><span class="chip">No sign-in</span><span class="chip">Nothing leaves your browser</span>
+        </div>
+      </div>
+
+      <div class="glass pad stack" id="demo">
+        <div class="row between">
+          <h3>Ghost &amp; Scam Check</h3>
+          <div class="seg" role="group" aria-label="Try a sample">
+            <button type="button" data-sample="ghost">Old posting</button>
+            <button type="button" data-sample="scam">Recruiter text</button>
+            <button type="button" data-sample="real">Real job</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="demo-text">Job post or message</label>
+          <textarea id="demo-text" rows="5" placeholder="Paste a job description, a LinkedIn/Indeed/Naukri post, or a recruiter's message…"></textarea>
+        </div>
+        <button class="btn primary" id="demo-run" type="button">Check this job</button>
+        <div class="panel stack" id="demo-result" hidden aria-live="polite"></div>
+        <div class="row" id="demo-actions" hidden>
+          <a class="btn sm" id="demo-full" href="tools/ghost-check.html">Open full check</a>
+          <a class="btn sm" href="tools/tracker.html">Go to tracker</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="tools" class="stack" style="gap:22px">
+      <div class="row between" style="align-items:flex-end">
+        <h2>Every step of the search, in one place</h2>
+        <span class="muted">12 tools · more every week</span>
+      </div>
+      <div class="grid" id="tool-grid"></div>
+    </section>
+
+    <section id="privacy" class="glass pad-lg cols-2">
+      <div class="stack" style="gap:6px"><h3>Your resume stays yours</h3><p class="muted">Files are read inside your browser. Nothing is uploaded or stored on a server.</p></div>
+      <div class="stack" style="gap:6px"><h3>No account, ever</h3><p class="muted">Your tracker and answers save on this device. Export a backup file anytime.</p></div>
+      <div class="stack" style="gap:6px"><h3>No paywall at download</h3><p class="muted">PDF and Word downloads are free, with no watermark.</p></div>
+      <div class="stack" style="gap:6px"><h3>We never contact employers</h3><p class="muted">Every email is sent by you, from your own inbox. We only help you write it.</p></div>
+    </section>
+  </main>
+
+  <footer id="site-footer"></footer>
+</div>
+<script type="module">
+import { renderChrome, TOOLS, groupClass, esc, settings } from './assets/js/core.js';
+import { analyze } from './assets/js/ghost.js';
+import { resultHTML, SAMPLES } from './assets/js/ghost-ui.js';
+renderChrome('home');
+
+document.getElementById('tool-grid').innerHTML = TOOLS.map((t, i) => `
+  <a class="glass tool-card" href="tools/${t.id}.html">
+    <div class="row between"><span class="tool-num ${groupClass(t.group)}">${i + 1}</span><span class="small ${groupClass(t.group)}" style="font-weight:700;letter-spacing:.3px">${t.group.toUpperCase()}</span></div>
+    <h3>${esc(t.name)}</h3><p class="small muted">${esc(t.desc)}</p>
+  </a>`).join('');
+
+const ta = document.getElementById('demo-text'), out = document.getElementById('demo-result');
+const segBtns = [...document.querySelectorAll('[data-sample]')];
+function run() {
+  const text = ta.value.trim();
+  if (!text) { ta.focus(); return; }
+  const r = analyze(text, { country: settings.get().country });
+  out.innerHTML = resultHTML(r); out.hidden = false;
+  document.getElementById('demo-actions').hidden = false;
+  sessionStorage.setItem('lj.pendingCheck', text);
+  document.getElementById('demo-full').href = 'tools/ghost-check.html?from=home';
+}
+segBtns.forEach(b => b.addEventListener('click', () => {
+  segBtns.forEach(x => x.setAttribute('aria-pressed', x === b)); ta.value = SAMPLES[b.dataset.sample]; run();
+}));
+document.getElementById('demo-run').addEventListener('click', run);
+segBtns[0].click();
+</script>
+</body>
+</html>

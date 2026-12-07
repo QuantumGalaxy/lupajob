@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ghost & Scam Job Checker — is this job real? | LupaJob</title>
+<meta name="description" content="Free ghost job and scam checker. Paste any job post or recruiter message to see a risk score and every red flag explained. No sign-in.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/glass.css">
+</head>
+<body data-base="../">
+<div class="shell">
+<header id="site-header"></header>
+<main class="stack" style="gap:24px">
+  <div class="glass pad-lg stack">
+    <span class="eyebrow group-safety">Safety</span>
+    <h1 style="font-size:clamp(30px,4vw,46px)">Ghost &amp; Scam Check</h1>
+    <p class="lead">Paste a job post or a recruiter's message from any site. You get two scores — ghost-job risk and scam risk — with the reason behind every flag.</p>
+  </div>
+
+  <div class="cols-2" style="align-items:start">
+    <section class="glass pad stack" aria-label="Input">
+      <div class="row between">
+        <label for="text">Job post or message</label>
+        <div class="seg" role="group" aria-label="Try a sample">
+          <button type="button" data-sample="ghost">Old posting</button>
+          <button type="button" data-sample="scam">Recruiter text</button>
+          <button type="button" data-sample="real">Real job</button>
+        </div>
+      </div>
+      <textarea id="text" rows="12" placeholder="Paste the full post: title, company, posted date, salary and description. The more you paste, the better the check."></textarea>
+      <div class="field">
+        <label for="url">Job link (optional)</label>
+        <input type="url" id="url" placeholder="https://…">
+      </div>
+      <p class="notice" id="country-note"></p>
+      <div class="row">
+        <button class="btn primary" id="run" type="button">Check this job</button>
+        <button class="btn" id="clear" type="button">Clear</button>
+      </div>
+    </section>
+
+    <section class="glass pad stack" aria-live="polite">
+      <div id="empty" class="stack muted">
+        <h3 style="color:var(--ink)">Your result appears here</h3>
+        <p>Nothing you paste is sent anywhere — the check runs in your browser.</p>
+      </div>
+      <div class="panel stack" id="result" hidden></div>
+      <div class="row" id="actions" hidden>
+        <button class="btn primary sm" id="save" type="button">Save to tracker</button>
+        <a class="btn sm" id="match" href="resume-match.html">Match my resume</a>
+        <button class="btn sm" id="share" type="button">Download share image</button>
+        <button class="btn sm" id="copy" type="button">Copy summary</button>
+      </div>
+    </section>
+  </div>
+
+  <section class="glass pad-lg stack">
+    <h2>Before you apply: 5 quick checks</h2>
+    <ol class="stack" style="margin:0;padding-left:20px">
+      <li>Find the same job on the company's own careers page. If it's not there, be careful.</li>
+      <li>Search the company name plus "scam" or "reviews".</li>
+      <li>Never pay for training, equipment, a laptop or a background check.</li>
+      <li>Never share ID numbers or bank details before a written offer from a real company email.</li>
+      <li>Be wary of anyone who only talks on Telegram or WhatsApp.</li>
+    </ol>
+  </section>
+
+  <details class="glass pad-lg">
+    <summary style="cursor:pointer;font-weight:700;font-size:18px">How the score works</summary>
+    <div class="stack" style="margin-top:14px">
+      <p class="muted">The check is rule-based and fully open: each red flag adds points, good signs subtract a few. Scores are a warning, not proof — always verify with the employer.</p>
+      <div class="table-wrap"><table id="rules"><thead><tr><th>Signal</th><th>Type</th><th>Points</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </details>
+</main>
+<footer id="site-footer"></footer>
+</div>
+
+<dialog id="save-dlg" aria-labelledby="save-title">
+  <form method="dialog" class="dialog-body" id="save-form">
+    <h3 id="save-title">Save to tracker</h3>
+    <div class="fields">
+      <div class="field"><label for="f-title">Job title</label><input type="text" id="f-title" required></div>
+      <div class="field"><label for="f-company">Company</label><input type="text" id="f-company"></div>
+      <div class="field"><label for="f-location">Location</label><input type="text" id="f-location"></div>
+      <div class="field"><label for="f-source">Found on</label>
+        <select id="f-source"><option>LinkedIn</option><option>Indeed</option><option>Naukri</option><option>Company site</option><option>Glassdoor</option><option>OCC / Computrabajo</option><option>Job Bank</option><option>Referral</option><option>Recruiter</option><option>Other</option></select></div>
+      <div class="field"><label for="f-salary">Salary text</label><input type="text" id="f-salary"></div>
+      <div class="field"><label for="f-email">Recruiter email</label><input type="email" id="f-email"></div>
+    </div>
+    <div class="row"><button class="btn primary" value="ok">Save</button><button class="btn" value="cancel" formnovalidate>Cancel</button></div>
+  </form>
+</dialog>
+
+<script type="module">
+import { renderChrome, settings, jobs, copy, download, toast, COUNTRIES, esc, BRAND, $ } from '../assets/js/core.js';
+import { analyze, RULES } from '../assets/js/ghost.js';
+import { resultHTML, SAMPLES, shareCard } from '../assets/js/ghost-ui.js';
+renderChrome('ghost-check');
+
+const ta = $('#text'); let last = null;
+const note = () => { const c = settings.get().country; $('#country-note').textContent = `Rules tuned for ${COUNTRIES[c].name}. Change the country at the top if you are searching elsewhere — salary rules differ by country.`; };
+note(); document.addEventListener('countrychange', () => { note(); if (last) run(); });
+
+$('#rules tbody').innerHTML = RULES.map(r => `<tr><td><strong>${esc(r.title)}</strong><br><span class="small muted">${esc(r.detail)}</span></td><td>${r.kind}</td><td>+${r.w}</td></tr>`).join('') +
+  `<tr><td><strong>Posted 60+ days ago / 30–59 days</strong></td><td>ghost</td><td>+30 / +18</td></tr>
+   <tr><td><strong>No salary range</strong><br><span class="small muted">Stronger in the US and Canada; minor in India and Mexico.</span></td><td>ghost</td><td>+12 / +4</td></tr>
+   <tr><td><strong>Company not clearly named</strong></td><td>scam</td><td>+10</td></tr>
+   <tr><td><strong>Good signs:</strong> posted in the last 14 days, salary listed, company named</td><td>both</td><td>−10 / −6 / −4</td></tr>`;
+
+function run() {
+  const text = ta.value.trim(); if (!text) { ta.focus(); return; }
+  last = analyze(text, { country: settings.get().country });
+  $('#result').innerHTML = resultHTML(last); $('#result').hidden = false; $('#empty').hidden = true; $('#actions').hidden = false;
+  sessionStorage.setItem('lj.jd', text);
+}
+document.querySelectorAll('[data-sample]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-sample]').forEach(x => x.setAttribute('aria-pressed', x === b)); ta.value = SAMPLES[b.dataset.sample]; run();
+}));
+$('#run').addEventListener('click', run);
+$('#clear').addEventListener('click', () => { ta.value = ''; $('#url').value = ''; $('#result').hidden = true; $('#actions').hidden = true; $('#empty').hidden = false; ta.focus(); });
+const pending = sessionStorage.getItem('lj.pendingCheck');
+if (pending) { ta.value = pending; sessionStorage.removeItem('lj.pendingCheck'); run(); }
+
+$('#copy').addEventListener('click', () => {
+  const lines = last.flags.filter(f => f.sev !== 'good').map(f => '- ' + f.title);
+  copy(`${BRAND} check: ${last.verdict} (${last.top}/100)\n${lines.join('\n')}`);
+});
+$('#share').addEventListener('click', async () => download('job-check.png', await shareCard(last, BRAND)));
+$('#save').addEventListener('click', () => {
+  const ex = last.extracted;
+  $('#f-title').value = ex.title || ''; $('#f-company').value = ex.company || ''; $('#f-salary').value = last.salary ? last.salary.text : '';
+  $('#f-email').value = ex.email || ''; $('#f-location').value = '';
+  const u = $('#url').value; const src = /linkedin/i.test(u) ? 'LinkedIn' : /indeed/i.test(u) ? 'Indeed' : /naukri/i.test(u) ? 'Naukri' : /jobbank/i.test(u) ? 'Job Bank' : u ? 'Company site' : 'Other';
+  $('#f-source').value = src; $('#save-dlg').showModal();
+});
+$('#save-dlg').addEventListener('close', () => {
+  if ($('#save-dlg').returnValue !== 'ok') return;
+  jobs.add({
+    title: $('#f-title').value.trim() || 'Untitled job', company: $('#f-company').value.trim(), location: $('#f-location').value.trim(),
+    source: $('#f-source').value, url: $('#url').value.trim(), salaryText: $('#f-salary').value.trim(), contactEmail: $('#f-email').value.trim(),
+    description: ta.value.trim(), ghostScore: last.ghost, scamScore: last.scam, postedDays: last.extracted.postedDays,
+    postedAt: last.extracted.postedDays != null ? new Date(Date.now() - last.extracted.postedDays * 86400000).toISOString() : null,
+  });
+  toast('Saved to your tracker');
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Salary Explorer — real pay ranges by role and city | LupaJob</title>
+<meta name="description" content="Typical pay for any role in the USA, Canada, India and Mexico, from salaries employers actually posted plus anonymous shares. Ranges by level and city, with sample size. Free, no sign-in.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/glass.css">
+<style>
+  .range { display: grid; grid-template-columns: 150px minmax(0, 1fr) 190px; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.55); }
+  .range:first-child { border-top: 0; }
+  .track { position: relative; height: 14px; border-radius: 7px; background: rgba(21,24,28,.08); }
+  .track .iq { position: absolute; top: 0; bottom: 0; border-radius: 7px; background: #0F6E6A; opacity: .8; }
+  .track .med { position: absolute; top: -4px; bottom: -4px; width: 3px; border-radius: 2px; background: #15181C; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; font-size: 14px; }
+  @media (max-width: 600px) { .range { grid-template-columns: 1fr; gap: 4px; } .num { text-align: left; } }
+  .roles { display: flex; flex-wrap: wrap; gap: 6px; }
+</style>
+</head>
+<body data-base="../">
+<div class="shell">
+<header id="site-header"></header>
+<main class="stack" style="gap:18px">
+  <div class="glass pad-lg stack" style="gap:10px">
+    <span class="eyebrow group-money">Money</span>
+    <h1 style="font-size:clamp(30px,4vw,46px)">Salary Explorer</h1>
+    <p class="lead">What does a role really pay? Ranges come from salaries employers posted in their own job ads, plus anonymous shares from people like you. Every number shows how many data points it's built on.</p>
+    <div class="notice small" id="sample-note" hidden style="background:rgba(161,92,7,.12);border-color:rgba(161,92,7,.35)">These numbers come from <strong>sample data</strong> for now. Real ranges appear once the daily collector runs.</div>
+  </div>
+
+  <section class="glass pad stack" aria-label="Search role">
+    <div class="field"><label for="role">Role</label><input id="role" list="role-list" placeholder="e.g. data analyst, registered nurse, software engineer"><datalist id="role-list"></datalist></div>
+    <div class="roles" id="popular"></div>
+  </section>
+
+  <section class="glass pad-lg stack" id="out" hidden aria-live="polite">
+    <div class="row between" style="align-items:flex-end">
+      <div><div class="small muted" id="o-sub"></div><h2 id="o-title" style="margin:0;font-size:28px"></h2></div>
+      <div class="row"><a class="btn sm" id="to-jobs" href="jobs.html">See open jobs</a><a class="btn sm" href="follow-up.html?type=negotiate">Negotiation email</a></div>
+    </div>
+    <div id="headline" class="stack" style="gap:4px"></div>
+    <div><h3 style="margin-bottom:4px">By level</h3><div id="levels"></div></div>
+    <div id="cities-wrap"><h3 style="margin-bottom:4px">By city</h3><div id="cities"></div></div>
+    <div id="shared-wrap" hidden><h3 style="margin-bottom:4px">Shared anonymously by people in this role</h3><div id="shared"></div></div>
+    <p class="small muted" id="o-note"></p>
+  </section>
+
+  <section class="glass pad stack" aria-label="Share your salary">
+    <h3>Share your salary anonymously</h3>
+    <p class="small muted">No name, no email, no sign-in. We store your role, city, years and pay — never your IP address. Numbers only appear once at least 5 people have shared for the same group.</p>
+    <form id="share" class="stack">
+      <div class="fields">
+        <div class="field"><label for="s-title">Job title</label><input id="s-title" required></div>
+        <div class="field"><label for="s-city">City</label><input id="s-city"></div>
+        <div class="field"><label for="s-years">Years of experience</label><input id="s-years" inputmode="numeric"></div>
+        <div class="field"><label for="s-amount" id="s-amount-l">Pay</label><input id="s-amount" required inputmode="decimal"></div>
+        <div class="field"><label for="s-period">Per</label><select id="s-period"><option value="year">year</option><option value="month">month</option><option value="hour">hour</option></select></div>
+        <div class="field"><label for="s-work">Work type</label><select id="s-work"><option value="">—</option><option value="onsite">On-site</option><option value="hybrid">Hybrid</option><option value="remote">Remote</option></select></div>
+        <div class="field"><label for="s-company">Company (optional)</label><input id="s-company"></div>
+      </div>
+      <input name="website" id="s-hp" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
+      <div class="row"><button class="btn primary" type="submit">Share anonymously</button><span class="small muted" id="s-msg"></span></div>
+    </form>
+  </section>
+
+  <section class="glass pad stack">
+    <h3>How these numbers work</h3>
+    <ul class="small" style="margin:0;padding-left:20px">
+      <li><strong>Posted:</strong> pay ranges employers put in their own job ads (now required in many US states and parts of Canada). We take the middle of each range and convert hourly or monthly pay to yearly.</li>
+      <li><strong>Range shown:</strong> the middle half of jobs — 25% of postings pay less than the left end, 25% pay more than the right end. The black line is the median.</li>
+      <li><strong>Confidence:</strong> high with 30+ data points, medium with 12+, low with 5+. Fewer than 5 is never shown.</li>
+      <li><strong>India:</strong> most posts show CTC, not in-hand pay. Use the <a href="ctc-calculator.html">CTC calculator</a> to see the monthly amount.</li>
+    </ul>
+  </section>
+</main>
+<footer id="site-footer"></footer>
+</div>
+<script type="module">
+import { renderChrome, settings, COUNTRIES, esc, toast, $, $$ } from '../assets/js/core.js';
+import { formatMoney } from '../assets/js/salary.js';
+import { LEVEL_NAMES, roleKey } from '../assets/js/roles.js';
+import { takeHome, parseCtc, inr } from '../assets/js/ctc.js';
+renderChrome('salaries');
+
+let table = {}, api = null;
+const cc = () => settings.get().country || 'US';
+const cur = () => COUNTRIES[cc()]?.currency || 'USD';
+const money = n => formatMoney(n, cur(), true);
+const conf = n => n >= 30 ? 'high' : n >= 12 ? 'medium' : 'low';
+
+async function load() {
+  const [s, m] = await Promise.all([
+    fetch(`../data/salary/${cc()}.json`).then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch('../data/meta.json').then(r => r.ok ? r.json() : null).catch(() => null),
+  ]);
+  table = s?.roles || {}; $('#sample-note').hidden = !m?.sample;
+  const roles = {}; for (const [k, v] of Object.entries(table)) { const [role, lvl, city] = k.split('|'); if (lvl === '*') roles[role] = v.n; }
+  const list = Object.entries(roles).sort((a, b) => b[1] - a[1]);
+  $('#role-list').innerHTML = list.map(([r]) => `<option value="${esc(r)}">`).join('');
+  $('#popular').innerHTML = list.slice(0, 14).map(([r, n]) => `<button class="chip" type="button" data-r="${esc(r)}" style="cursor:pointer">${esc(r)} <span class="muted">${n}</span></button>`).join('') || '<span class="small muted">No salary data for this country yet.</span>';
+  $$('[data-r]').forEach(b => b.addEventListener('click', () => { $('#role').value = b.dataset.r; show(); }));
+  $('#s-amount-l').textContent = cc() === 'IN' ? 'Pay (CTC, e.g. 12 LPA)' : `Pay (${cur()})`;
+  if ($('#role').value) show();
+}
+
+function rangeRows(items, maxV) {
+  return items.map(([label, s]) => `<div class="range"><div>${esc(label)}<div class="small muted">${s.n} jobs · ${conf(s.n)}</div></div>
+    <div class="track" aria-hidden="true"><span class="iq" style="left:${s.p25 / maxV * 100}%;width:${Math.max(1, (s.p75 - s.p25) / maxV * 100)}%"></span><span class="med" style="left:${s.p50 / maxV * 100}%"></span></div>
+    <div class="num">${money(s.p25)} – ${money(s.p75)}<div class="small muted">median ${money(s.p50)}</div></div></div>`).join('');
+}
+
+async function show() {
+  const { key } = roleKey($('#role').value); if (!key) return;
+  const all = table[`${key}|*`];
+  const levels = Object.keys(LEVEL_NAMES).map(l => [LEVEL_NAMES[l], table[`${key}|${l}`]]).filter(([, s]) => s);
+  const cities = Object.entries(table).filter(([k]) => k.startsWith(key + '|') && k.split('|').length === 3).map(([k, s]) => [`${k.split('|')[2]} · ${LEVEL_NAMES[k.split('|')[1]]}`, s]).sort((a, b) => b[1].n - a[1].n).slice(0, 12);
+  $('#out').hidden = false;
+  $('#o-title').textContent = key[0].toUpperCase() + key.slice(1);
+  $('#o-sub').textContent = `${COUNTRIES[cc()]?.name || cc()} · yearly pay in ${cur()}`;
+  $('#to-jobs').href = 'jobs.html';
+  const maxV = Math.max(...[all, ...levels.map(l => l[1]), ...cities.map(c => c[1])].filter(Boolean).map(s => s.p75 * 1.1), 1);
+  if (all) {
+    let extra = '';
+    if (cc() === 'IN') extra = `<div class="small">≈ ${inr(takeHome({ ctc: all.p50 }).monthlyInHand)} a month in hand at the median CTC (new tax regime) · <a href="ctc-calculator.html?ctc=${all.p50}">details</a></div>`;
+    else if (cc() === 'US' || cc() === 'CA') extra = `<div class="small muted">≈ ${formatMoney(all.p50 / 2080, cur(), false)} an hour at 40 hours a week</div>`;
+    $('#headline').innerHTML = `<div style="font-size:clamp(28px,4vw,40px);font-weight:700">${money(all.p25)} – ${money(all.p75)}</div><div class="small">Middle half of ${all.n} posted salaries · median ${money(all.p50)} · ${conf(all.n)} confidence</div>${extra}`;
+  } else $('#headline').innerHTML = '<div class="muted">Not enough posted salaries for this role yet (we need at least 5). Try a broader title.</div>';
+  $('#levels').innerHTML = levels.length ? rangeRows(levels, maxV) : '<span class="small muted">Not enough data per level yet.</span>';
+  $('#cities-wrap').hidden = !cities.length; $('#cities').innerHTML = rangeRows(cities, maxV);
+  $('#o-note').textContent = 'Based on jobs collected in the last 60 days. Pay is base salary or CTC as posted; bonuses and equity are usually not included.';
+  // community shares (only once the site is live with the database switched on)
+  try {
+    const r = await fetch(`/api/salary?country=${cc()}&role=${encodeURIComponent(key)}`);
+    if (!r.ok) throw 0; const d = await r.json();
+    const rows = [d.all && ['All levels', d.all], ...Object.entries(d.byLevel || {}).map(([l, s]) => [LEVEL_NAMES[l] || l, s]), ...Object.entries(d.byCity || {}).map(([c, s]) => [c, s]), ...Object.entries(d.byCompany || {}).map(([c, s]) => [c, s])].filter(Boolean);
+    $('#shared-wrap').hidden = !rows.length; $('#shared').innerHTML = rangeRows(rows, Math.max(maxV, ...rows.map(r => r[1].p75 * 1.1)));
+  } catch { $('#shared-wrap').hidden = true; }
+}
+$('#role').addEventListener('change', show);
+$('#role').addEventListener('keydown', e => { if (e.key === 'Enter') show(); });
+
+$('#share').addEventListener('submit', async e => {
+  e.preventDefault();
+  const raw = $('#s-amount').value.trim();
+  const amount = cc() === 'IN' && $('#s-period').value === 'year' ? parseCtc(raw) : +raw.replace(/[^\d.]/g, '') * (/k$/i.test(raw) ? 1000 : 1);
+  const body = { country: cc(), title: $('#s-title').value, city: $('#s-city').value, years: $('#s-years').value, amount, period: $('#s-period').value, work: $('#s-work').value, company: $('#s-company').value, kind: cc() === 'IN' ? 'ctc' : 'base', website: $('#s-hp').value };
+  $('#s-msg').textContent = 'Sending…';
+  try {
+    const r = await fetch('/api/salary', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok) { $('#s-msg').textContent = 'Thank you — shared anonymously.'; e.target.reset(); }
+    else $('#s-msg').textContent = d.error || 'Sharing opens when the site launches.';
+  } catch { $('#s-msg').textContent = 'Sharing opens when the site launches.'; }
+});
+
+document.addEventListener('countrychange', load);
+load();
+</script>
+</body>
+</html>

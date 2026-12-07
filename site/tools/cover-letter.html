@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free Cover Letter Builder — no sign-in, Word & PDF | LupaJob</title>
+<meta name="description" content="Write a specific cover letter in minutes. Pulls matching skills from your resume-to-job match, three templates, download as Word or PDF. Free, no sign-in, runs in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/glass.css">
+</head>
+<body data-base="../">
+<div class="shell">
+<header id="site-header"></header>
+<main class="stack" style="gap:22px">
+  <div class="glass pad-lg stack">
+    <span class="eyebrow group-resume">Resume</span>
+    <h1 style="font-size:clamp(30px,4vw,46px)">Cover Letter Builder</h1>
+    <p class="lead">Short, specific, and in your words. Fill in one real result and one real reason you want this job — the template does the rest.</p>
+  </div>
+
+  <div class="cols-2" style="align-items:start">
+    <section class="glass pad stack" aria-label="Details">
+      <div class="row between"><h3>Details</h3><div class="seg" role="group" aria-label="Template" id="tpl"></div></div>
+      <p class="small muted" id="tpl-desc"></p>
+      <div class="field"><label for="pick">Job from your tracker</label><select id="pick"></select></div>
+      <div class="fields">
+        <div class="field"><label for="role">Job title</label><input id="role" data-k="role"></div>
+        <div class="field"><label for="company">Company</label><input id="company" data-k="company"></div>
+        <div class="field"><label for="manager">Hiring manager (if known)</label><input id="manager" data-k="manager" placeholder="Ms. Rivera"></div>
+        <div class="field"><label for="years">Years of experience</label><input id="years" data-k="years" inputmode="numeric"></div>
+        <div class="field"><label for="current">Current or last role</label><input id="current" data-k="current" placeholder="a data analyst at Acme"></div>
+        <div class="field" id="from-wrap"><label for="fromField">Field you're coming from</label><input id="fromField" data-k="fromField" placeholder="teaching"></div>
+      </div>
+      <div class="field"><label for="skills">Skills to mention (comma-separated)</label><input id="skills" data-k="skills">
+        <span class="small muted" id="skills-hint"></span></div>
+      <div class="field"><label for="achievement">One result you're proud of — with a number</label><textarea id="achievement" data-k="achievement" rows="2" placeholder="I cut monthly reporting from 3 days to 4 hours by automating it in Python"></textarea></div>
+      <div class="field"><label for="why">Why this company? Be specific</label><textarea id="why" data-k="why" rows="2" placeholder="your work on low-cost payments for small shops in Latin America"></textarea></div>
+      <div class="fields">
+        <div class="field"><label for="name">Your name</label><input id="name" data-k="name"></div>
+        <div class="field"><label for="email">Email</label><input id="email" data-k="email" type="email"></div>
+        <div class="field"><label for="phone">Phone</label><input id="phone" data-k="phone"></div>
+      </div>
+    </section>
+
+    <section class="glass pad stack" aria-label="Your letter" style="position:sticky;top:16px">
+      <div class="row between"><h3>Your letter</h3><span class="small muted" id="wc"></span></div>
+      <textarea id="out" rows="22" aria-label="Cover letter text" style="line-height:1.6"></textarea>
+      <div class="notice small" id="dirty" hidden>You've edited the letter. Changes to the form won't overwrite it. <button class="btn sm" id="regen" type="button">Rebuild from the form</button></div>
+      <div class="row">
+        <button class="btn primary sm" id="copy" type="button">Copy</button>
+        <button class="btn sm" id="docx" type="button">Download Word</button>
+        <button class="btn sm" id="pdf" type="button">Download PDF</button>
+        <button class="btn sm" id="cliche" type="button">Check wording</button>
+      </div>
+      <p class="small muted">Brackets like [this] mean something is still missing. Keep it under 250 words — most recruiters skim.</p>
+    </section>
+  </div>
+</main>
+<footer id="site-footer"></footer>
+</div>
+<script type="module">
+import { renderChrome, store, jobs, jobOptions, qs, toast, copy, download, loadScript, printHTML, esc, $, $$ } from '../assets/js/core.js';
+import { coverLetter, COVER_TEMPLATES } from '../assets/js/letters.js';
+import { docxFromParagraphs, buildDocx, JSZIP_URL } from '../assets/js/resume-model.js';
+renderChrome('cover-letter');
+
+let d = store.get('coverDraft', {}), tpl = d.tpl || 'concise', dirty = false;
+const resume = store.get('resume', null), lm = store.get('lastMatch', null);
+if (resume) for (const k of ['name', 'email', 'phone']) if (!d[k] && resume[k]) d[k] = resume[k];
+if (resume && !d.current && resume.experience?.[0]?.role) d.current = `${/^[aeiou]/i.test(resume.experience[0].role) ? 'an' : 'a'} ${resume.experience[0].role}${resume.experience[0].company ? ' at ' + resume.experience[0].company : ''}`;
+
+function loadJob(j) { if (!j) return; d.role = j.title || d.role; d.company = j.company || d.company; fill(); }
+$('#pick').innerHTML = jobOptions();
+const jid = qs('job') || lm?.jobId;
+if (lm?.present?.length && !d.skills) d.skills = lm.present.slice(0, 3).join(', ');
+if (jid && jobs.get(jid)) { $('#pick').value = jid; loadJob(jobs.get(jid)); }
+$('#skills-hint').textContent = lm?.present?.length
+  ? `From your last match: ${lm.present.slice(0, 8).join(', ')}${lm.missing?.length ? ' — the job also wants ' + lm.missing.slice(0, 4).join(', ') + ' (mention only if true)' : ''}`
+  : 'Tip: run Resume ↔ Job Match first and the skills the job wants will appear here.';
+
+$('#tpl').innerHTML = Object.entries(COVER_TEMPLATES).map(([k, t]) => `<button type="button" data-t="${k}" aria-pressed="${k === tpl}">${t.name}</button>`).join('');
+$$('#tpl button').forEach(b => b.addEventListener('click', () => { tpl = b.dataset.t; $$('#tpl button').forEach(x => x.setAttribute('aria-pressed', x === b)); dirty = false; render(); }));
+
+function fill() { $$('[data-k]').forEach(i => { i.value = d[i.dataset.k] || ''; }); }
+function paras() { return coverLetter(tpl, { ...d, skills: String(d.skills || '').split(',').map(s => s.trim()) }); }
+function render() {
+  $('#tpl-desc').textContent = COVER_TEMPLATES[tpl].desc;
+  $('#from-wrap').hidden = tpl !== 'change';
+  store.set('coverDraft', { ...d, tpl });
+  if (!dirty) $('#out').value = paras().join('\n\n');
+  $('#dirty').hidden = !dirty; count();
+}
+function count() { const w = ($('#out').value.match(/\S+/g) || []).length; $('#wc').textContent = w + ' words'; $('#wc').style.color = w > 300 ? '#A15C07' : ''; }
+fill(); render();
+$$('[data-k]').forEach(i => i.addEventListener('input', () => { d[i.dataset.k] = i.value; render(); }));
+$('#pick').addEventListener('change', e => loadJob(jobs.get(e.target.value)) || render());
+$('#out').addEventListener('input', () => { dirty = true; $('#dirty').hidden = false; count(); });
+$('#regen').addEventListener('click', () => { dirty = false; render(); });
+
+const text = () => $('#out').value.trim();
+const fname = () => ((d.name || 'Cover') + '_Cover_Letter_' + (d.company || '')).replace(/[^\w-]+/g, '_').replace(/_+$/, '');
+$('#copy').addEventListener('click', () => { if (/\[[^\]]+\]/.test(text())) toast('Heads up: some [brackets] still need filling'); copy(text(), 'Letter copied'); });
+$('#docx').addEventListener('click', async () => {
+  try { await loadScript(JSZIP_URL); download(fname() + '.docx', await buildDocx(docxFromParagraphs(text().split(/\n{2,}/)))); }
+  catch (e) { console.error(e); toast('Could not build the Word file — check your connection'); }
+});
+$('#pdf').addEventListener('click', () => printHTML(text().split(/\n{2,}/).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join(''), fname()));
+$('#cliche').addEventListener('click', () => { sessionStorage.setItem('lj.clicheText', text()); location.href = 'ai-cliche.html'; });
+</script>
+</body>
+</html>
